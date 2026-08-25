@@ -1,5 +1,7 @@
 # claude-orchestrator
 
+> No GitHub: `gmourafilho94/claude-backprop`. A pasta local continua `claude-orchestrator`.
+
 O repositório que **possui o framework** de trabalho com o Claude Code usado nos demais
 repositórios de `~/repositories` — a fonte de verdade do *como trabalhamos*, separada da fonte de
 verdade de cada domínio (que continua em cada repositório).
