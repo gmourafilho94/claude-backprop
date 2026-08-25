@@ -7,12 +7,11 @@ registro por loop fechado; as linhas vêm dos `## Confronto` em `docs/mudancas/`
 
 | Repo | Elo qa-tester | Causa + Dono por fase |
 |---|---|---|
-| gateway_unifast | `d011446` | — |
-| fast_hub_front | `4b4c179` | — |
-| fast_api_data_processor | `c24d713` | — |
-| LeadsHug | `e4cd280` | — |
+| gateway_unifast | `d011446` | `a560c8a` |
+| fast_hub_front | `4b4c179` | `01850fc` |
+| fast_api_data_processor | `c24d713` | `0b0cee5` |
+| LeadsHug | `e4cd280` | `49d9878` |
 
-(commits da segunda leva preenchidos pelo `/session-end` de cada repo)
 
 ## Loops fechados
 
