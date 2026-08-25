@@ -1,0 +1,38 @@
+# Acompanhamento — o backpropagation nos casos FastHub e LeadsHug
+
+Onde medimos se o desenho [0001](../desenho/0001-backpropagation-do-framework.md) funciona. Um
+registro por loop fechado; as linhas vêm dos `## Confronto` em `docs/mudancas/` de cada repositório.
+
+## Instalação (2026-08-24/25)
+
+| Repo | Elo qa-tester | Causa + Dono por fase |
+|---|---|---|
+| gateway_unifast | `d011446` | — |
+| fast_hub_front | `4b4c179` | — |
+| fast_api_data_processor | `c24d713` | — |
+| LeadsHug | `e4cd280` | — |
+
+(commits da segunda leva preenchidos pelo `/session-end` de cada repo)
+
+## Loops fechados
+
+| Data | Repo | Mudança | Loops até CONFORME | ✗ fora do escopo | testes alterados | causas (E/I/R/D/?) | reclassificadas por pessoa |
+|---|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | — | — |
+
+**Piloto proposto:** LeadsHug, uma das 5 queries do `task audit:escopo` (`inbox/historico.service.ts`
+ou `inbox/conversations.service.ts`) — pequena, com risco real (regra 0), e com teste cross-tenant
+já modelado em `test/cross-tenant.e2e-spec.ts`.
+
+## Sessões de manutenção
+
+| Data | Confrontos lidos | Causas repetidas | Ajuste feito (agente/skill/hook + caso na suíte) |
+|---|---|---|---|
+| — | — | — | — |
+
+## Métricas que decidem se o desenho fica
+
+- **Divergências por mudança** caindo ao longo das manutenções → a rede aprende.
+- **Taxa de reclassificação da causa** alta → a rubrica está ruim, não o modelo; mudar a rubrica.
+- **`?` dominando** → a evidência exigida é cara demais ou o confronto está cedo demais.
+- **Fichas sem `## Confronto`** → o ritual não pegou; olhar o `/session-end`, não o desenho.
