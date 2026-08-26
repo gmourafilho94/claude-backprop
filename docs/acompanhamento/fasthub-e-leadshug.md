@@ -19,7 +19,18 @@ registro por loop fechado; as linhas vêm dos `## Confronto` em `docs/mudancas/`
 |---|---|---|---|---|---|---|---|
 | — | — | — | — | — | — | — | — |
 
-**Piloto proposto:** LeadsHug, uma das 5 queries do `task audit:escopo` (`inbox/historico.service.ts`
+**Piloto de fato (2026-08-26):** `gateway_unifast`, fase 1 de `o-convite-nasce-com-grant` (M-0001) —
+a fase que bloqueava a V1 do FastHub. O registro evento a evento, para planilha, está em
+[`rodadas.csv`](rodadas.csv) (13 linhas na rodada 1, lidas do git, da ficha e da transcrição da sessão; `fonte:` diz se é observado ou relato;
+`resultado:` conforme / sinal / lacuna? / pendente). A linha da tabela acima só entra quando o loop
+fechar com `## Confronto`.
+
+**Como se coleta:** `task rodada:capturar -- ~/repositories/<repo> M-NNNN` (idempotente; rode a cada
+etapa — expectativa, implementação, confronto, fechamento — e ele acrescenta só o que mudou). Só o
+mecânico ganha `causa_proposta` automática (fora do escopo → I, teste ausente → E, artefato parado → R);
+o resto é pessoa. `task rodada:ver` mostra o que está aberto para debater.
+
+**Piloto proposto originalmente:** LeadsHug, uma das 5 queries do `task audit:escopo` (`inbox/historico.service.ts`
 ou `inbox/conversations.service.ts`) — pequena, com risco real (regra 0), e com teste cross-tenant
 já modelado em `test/cross-tenant.e2e-spec.ts`.
 

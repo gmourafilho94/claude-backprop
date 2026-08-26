@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Fixture: um repo com ficha em-execucao, um arquivo fora do escopo, um teste ausente, um artefato parado,
+um inbox sem veredito e uma transcrição sintética com /expectativa, um subagente e um hook negando."""
+import csv
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+tmp = tempfile.mkdtemp()
+home = os.path.join(tmp, "home"); repo = os.path.join(tmp, "repos", "alvo_x")
+os.makedirs(os.path.join(repo, "docs", "mudancas")); os.makedirs(os.path.join(repo, "docs", "inbox"))
+os.makedirs(os.path.join(repo, "src")); os.makedirs(os.path.join(repo, "test"))
+
+
+def sh(*a):
+    subprocess.run(a, cwd=repo, check=True, capture_output=True)
+
+
+sh("git", "init", "-q"); sh("git", "config", "user.email", "t@t"); sh("git", "config", "user.name", "t")
+open(os.path.join(repo, "docs", "inbox", "prop.md"), "w").write("---\nestado: aguardando-veredito\n---\n")
+open(os.path.join(repo, "test", "a.spec.ts"), "w").write("x")
+sh("git", "add", "."); sh("git", "commit", "-qm", "test: expectativa")
+exp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+open(os.path.join(repo, "docs", "mudancas", "M-0007-x.md"), "w").write(f"""---
+id: M-0007
+origem: inbox docs/inbox/prop.md
+status: em-execucao
+expectativa_commit: {exp}
+arquivos:
+  - src/a.ts
+  - test/**
+testes:
+  - "test/a.spec.ts > faz x"
+  - "test/nao-existe.spec.ts > faz y"
+artefatos:
+  - docs/api.yml
+---
+## Confronto
+- **Veredito: DIVERGE** — lista
+- **Causa**:
+  - `I` desviou — hunk
+  - `?` não sei
+""")
+open(os.path.join(repo, "src", "a.ts"), "w").write("dentro")
+open(os.path.join(repo, "src", "fora.ts"), "w").write("fora")
+slug = repo.replace("/", "-").replace("_", "-")
+tdir = os.path.join(home, ".claude", "projects", slug); os.makedirs(tdir)
+ts = "2030-01-01T10:00:00.000Z"
+with open(os.path.join(tdir, "abcdef12-sessao.jsonl"), "w") as f:
+    for d in [
+        {"type": "user", "timestamp": ts, "message": {"content": "<command-message>expectativa</command-message>\n<command-name>/expectativa</command-name>"}},
+        {"type": "user", "timestamp": ts, "message": {"content": [{"type": "text", "text": "Fase 1 do contrato"}]}},
+        {"type": "assistant", "timestamp": ts, "message": {"content": [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "qa-tester", "description": "Expectativa"}}]}},
+        {"type": "user", "timestamp": ts, "message": {"content": [{"type": "tool_result", "is_error": True, "content": "PreToolUse hook check-escopo blocked: src/fora.ts"}]}},
+        {"type": "user", "timestamp": ts, "isSidechain": True, "message": {"content": "ignorado"}},
+    ]:
+        f.write(json.dumps(d) + "\n")
+
+out_csv = os.path.join(tmp, "rodadas.csv")
+env = dict(os.environ, HOME=home)
+r = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
+                    "--csv", out_csv, "--hoje", "2030-01-02"], env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+rows = list(csv.DictReader(open(out_csv)))
+ev = {x["evento"]: x for x in rows}
+falhas = []
+def espera(cond, msg):
+    if not cond: falhas.append(msg)
+espera(ev["ficha: testes declarados existem no disco"]["causa_proposta"] == "E", "teste ausente → E")
+espera(ev["git: arquivos mudados vs arquivos:"]["causa_proposta"] == "I" and "src/fora.ts" in ev["git: arquivos mudados vs arquivos:"]["observado"], "fora do escopo → I")
+espera(ev["git: artefatos declarados tocados"]["causa_proposta"] == "R", "artefato parado → R")
+espera(ev["ficha: veredito do confronto"]["observado"].startswith("DIVERGE") and "I=1" in ev["ficha: veredito do confronto"]["observado"] and "?=1" in ev["ficha: veredito do confronto"]["observado"], "veredito + causas lidas")
+espera(ev["inbox: estado da proposta citada na origem"]["resultado"] == "lacuna", "inbox sem veredito → lacuna")
+espera("transcrição: comando /expectativa" in ev, "comando na transcrição")
+espera("transcrição: subagente qa-tester" in ev, "subagente na transcrição")
+espera(any(k.startswith("transcrição: hook") and ev[k]["resultado"] == "sinal" for k in ev), "hook negando → sinal")
+espera("1 mensagens do usuário" in ev["transcrição: intervenções do usuário"]["observado"], "conta mensagens do usuário (lista de texto), ignora sidechain")
+espera(all(x["rodada"] == "1" and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
+# idempotência
+r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
+                     "--csv", out_csv, "--hoje", "2030-01-03"], env=env, capture_output=True, text=True)
+espera("0 observações novas" in r2.stdout, "segunda rodada não duplica")
+for f in falhas: print("FALHOU:", f)
+print(f"{len(rows)} linhas geradas; {len(falhas)} falhas")
+sys.exit(1 if falhas else 0)

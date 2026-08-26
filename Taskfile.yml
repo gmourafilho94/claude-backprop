@@ -1,0 +1,25 @@
+version: '3'
+
+# A única porta de comando deste repositório. Tudo aqui é LEITURA dos outros repos (regra 4).
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  rodada:capturar:
+    desc: >-
+      Captura o observável de uma rodada (ficha, git, inbox, transcrição) e faz append em
+      docs/acompanhamento/rodadas.csv. Uso: task rodada:capturar -- ~/repositories/gateway_unifast M-0001 [--desde AAAA-MM-DD] [--dry-run]
+    cmds:
+      - python3 scripts/capturar_rodada.py {{.CLI_ARGS}}
+
+  rodada:ver:
+    desc: 'Resume rodadas.csv por mudança × resultado × causa. Uso: task rodada:ver [-- M-0001]'
+    cmds:
+      - python3 scripts/ver_rodadas.py {{.CLI_ARGS}}
+
+  rodada:test:
+    desc: Testa o coletor contra um repositório e uma transcrição sintéticos
+    cmds:
+      - python3 scripts/test_capturar_rodada.py

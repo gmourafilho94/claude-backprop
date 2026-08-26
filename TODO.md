@@ -4,12 +4,23 @@ A fila deste repositório, em ordem. Cada item tem dono, dependência, critério
 pode quebrar — o mesmo formato dos outros repos.
 
 ## 1. O piloto do backpropagation — o primeiro loop fechado
-- **Dono:** Gabriel (abre) → LeadsHug (`/expectativa` → implementação → `/confrontar`)
+- **Dono:** Gabriel (abre) → gateway_unifast (`/expectativa` → implementação → `/confrontar`)
 - **Depende de:** nada — está tudo instalado
-- **Pronto quando:** uma das 5 queries do `task audit:escopo` do LeadsHug fecha o ciclo com ficha em
-  `docs/mudancas/`, testes vermelhos → verdes, `## Confronto` com veredito e `causa:`; a primeira linha
-  de `docs/acompanhamento/fasthub-e-leadshug.md` preenchida
+- **Estado (2026-08-26):** aberto no gateway como M-0001 (fase 1 do convite), expectativa escrita e
+  parada na aprovação (passo 0 — o veredito no inbox — não foi dado; lacuna R registrada); 13 observações em `docs/acompanhamento/rodadas.csv`. Duas contradições no
+  contrato aprovado achadas pela expectativa (causa `E` antes do diff). O LeadsHug vira segundo piloto
+- **Pronto quando:** M-0001 fecha com `## Confronto`, veredito e `causa:`; a primeira linha da tabela
+  de `docs/acompanhamento/fasthub-e-leadshug.md` preenchida; depois `contracts:propagate` no stack e a
+  fase 4 reentra no `fast_hub_front`
 - **Regras que incidem:** 3 (só o observável)
+
+## 1b. O coletor da rodada — feito em 2026-08-26, falta cobrir o fechamento
+- **Dono:** loop principal
+- **Estado:** `task rodada:capturar` lê ficha, git, inbox e transcrição; 13 relatos + 7 observações
+  automáticas na rodada 1. O que ainda não captura: paradas para aprovação (quantas vezes o modelo
+  parou e esperou), tempo por etapa, `task confrontar` colado no confronto, e a coluna
+  `reclassificadas por pessoa` (nasce na manutenção — item 8)
+- **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
 
 ## 2. Este repositório sob o próprio framework
 - **Dono:** loop principal (`.claude/**` nunca é delegado)
@@ -52,7 +63,22 @@ pode quebrar — o mesmo formato dos outros repos.
   `contrato/<slug>`, nunca push, com relatório — primeira rodada contra `o-convite-nasce-com-grant`
 - **Regras que incidem:** 1, 4
 
-## 7. Sessão de manutenção — o passo de atualização dos pesos
+## 7. O canal reverso — o follower propõe, o núcleo decide, a ficha espera (desenho `0002` ou `0003`)
+- **Dono:** Gabriel (decisão) → loop principal (desenho)
+- **Depende de:** 1, e de uma **segunda** ocorrência (uma é ruído — 0001)
+- **Contexto (debate de 2026-08-26):** a vontade de produto nasce onde o usuário está — o painel. Por
+  isso a proposta consumidor → núcleo (`gateway_unifast/docs/inbox/`, criada 2026-08-25) não é atalho
+  para aproveitar leitura cara: é **o canal por onde produto entra**. O núcleo nunca origina produto;
+  origina decisão técnica (ADR) e devolve veredito. O contrato é o ponto de encontro
+- **Pronto quando:** desenho aceito com três decisões: (a) o inbox reverso como canal de primeira
+  classe — quem pode escrever nele, README do gateway reescrito, o veredito volta por
+  `avisos:propagate`; (b) a ficha ganha `bloqueada_por:` apontando para a proposta, e o `/session-end`
+  fecha sessão com ficha bloqueada sem chamar de DIVERGE; (c) `task fila` mostra, por fase, dono ×
+  estado da ficha × o que a bloqueia — "quanto falta" lido dos arquivos, nunca editado. Verificação:
+  fase 4 do convite reentra no painel depois da fase 1 e a fila mostra o contrato passando a entregue
+- **Regras que incidem:** 1, 2, 4
+
+## 8. Sessão de manutenção — o passo de atualização dos pesos
 - **Dono:** Gabriel + loop principal
 - **Depende de:** ≥ 2 loops fechados
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e

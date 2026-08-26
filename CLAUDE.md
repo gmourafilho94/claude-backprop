@@ -22,6 +22,7 @@ mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo mo
 | `docs/desenho/` | As decisões de desenho do framework, numeradas. Decisão aceita não se edita; muda por decisão nova |
 | `docs/acompanhamento/` | Onde se mede se o desenho funciona nos casos reais (FastHub, LeadsHug) — só o observável |
 | `TODO.md` | A fila deste repositório, em ordem |
+| `Taskfile.yml` · `scripts/` | `task rodada:capturar -- <repo> [M-NNNN]` lê ficha, git, inbox e transcrição do repo alvo (**só leitura**) e faz append em `docs/acompanhamento/rodadas.csv`; `task rodada:ver` resume o que há para debater; `task rodada:test` |
 | `~/repositories/gateway_unifast/GUIA-IMPLEMENTACAO.md` e `docs/guides/framework-e-loop-multi-repo.md` | A origem do framework e o loop multi-repo — leitura obrigatória antes de mexer no desenho |
 | `~/repositories/LeadsHug/.claude/` · `caderno.familia/.claude/` | As instalações mais completas — a matéria-prima do kit |
 
@@ -39,6 +40,9 @@ mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo mo
 
 > Regra escrita = regra seguida. Se o Claude quebrou uma regra, não é falha dele — é lacuna aqui
 > ou ausência de hook bloqueante. (Este repositório ainda não tem hooks — item 2 do TODO.)
+
+> A coleta é mecânica, o debate é humano: `task rodada:capturar` registra o observável; a sessão de
+> manutenção lê `task rodada:ver` e discute só achados — como estão os repositórios e o produto.
 
 ## Como trabalhamos
 
