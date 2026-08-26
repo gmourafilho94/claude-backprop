@@ -44,11 +44,11 @@ def campo(fm, nome):
 
 
 def lista(fm, nome):
-    m = re.search(rf"^{nome}:.*\n((?:[ \t]+-[^\n]*\n?)*)", fm, re.M)
+    m = re.search(rf"^{nome}:.*\n((?:[ \t]+(?:-|#)[^\n]*\n?)*)", fm, re.M)
     if not m:
         inline = campo(fm, nome)
         return [x.strip() for x in inline.strip("[]").split(",") if x.strip()] if inline.startswith("[") else []
-    return [re.sub(r"^\s*-\s*", "", l).strip().strip('"') for l in m.group(1).splitlines() if l.strip()]
+    return [re.sub(r"^\s*-\s*", "", l).strip().strip('"') for l in m.group(1).splitlines() if l.strip() and not l.strip().startswith("#")]
 
 
 def bate(caminho, glob):
@@ -174,6 +174,16 @@ def observar(root, nome_repo, ficha_rel, desde, hoje):
                      resultado="lacuna" if faltam else "conforme", causa_proposta="E" if faltam else "",
                      evidencia=f"{ficha_rel} testes: ({len(faltam)} ausentes)"))
 
+    if exp:
+        antes = git(root, "show", f"{exp}:{ficha_rel}")
+        if antes:
+            a0 = set(lista(frontmatter(antes)[0], "arquivos")); a1 = set(arquivos)
+            mais, menos = sorted(a1 - a0), sorted(a0 - a1)
+            if mais or menos:
+                out.append(linha(base, etapa="implementacao", evento="ficha: arquivos: mudou depois da expectativa",
+                                 esperado_pelo_desenho="a expectativa fixa o escopo antes do código; ampliar no meio é a ficha incompleta (E) ou o hook contornado",
+                                 observado=f"+{len(mais)} −{len(menos)} vs {exp}" + (f"; +: {'; '.join(mais)[:200]}" if mais else "") + (f"; −: {'; '.join(menos)[:120]}" if menos else ""),
+                                 resultado="sinal", evidencia=f"git show {exp}:{ficha_rel} arquivos: {len(a0)} → {len(a1)}"))
     if status in ("em-execucao", "confrontada", "fechada") or exp:
         mud = mudados(root, exp)
         fora = sorted(a for a in mud if not any(bate(a, g) for g in arquivos) and not a.startswith(SEMPRE))

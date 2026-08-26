@@ -17,7 +17,7 @@ registro por loop fechado; as linhas vêm dos `## Confronto` em `docs/mudancas/`
 
 | Data | Repo | Mudança | Loops até CONFORME | ✗ fora do escopo | testes alterados | causas (E/I/R/D/?) | reclassificadas por pessoa |
 |---|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — | — |
+| 2026-08-26 | gateway_unifast | M-0001 — fase 1 de `o-convite-nasce-com-grant` (`005f39e`→`cc827fe`) | 1 | 0 pelo `task confrontar` — mas `arquivos:` foi ampliado 10→16 **depois** da implementação, com motivo escrito na ficha | 1 invertido (`usuarios.e2e-spec.ts`, justificado), 1 helper de assinatura, 6 e2e adaptados à chamada nova; nenhuma asserção relaxada (relato do confronto) | R=1 (5 ✗ mecânicos com a mesma causa: `confrontar.py:69` trata `testes:` como caminho; `TEMPLATE.md:11-12` se contradiz) · E=2 antes do diff (contradições no contrato) · ampliação de escopo **sem causa atribuída** | pendente (Gabriel) |
 
 **Piloto de fato (2026-08-26):** `gateway_unifast`, fase 1 de `o-convite-nasce-com-grant` (M-0001) —
 a fase que bloqueava a V1 do FastHub. O registro evento a evento, para planilha, está em
@@ -29,6 +29,15 @@ fechar com `## Confronto`.
 etapa — expectativa, implementação, confronto, fechamento — e ele acrescenta só o que mudou). Só o
 mecânico ganha `causa_proposta` automática (fora do escopo → I, teste ausente → E, artefato parado → R);
 o resto é pessoa. `task rodada:ver` mostra o que está aberto para debater.
+
+**Sem mão humana:** `task rodada:frota` varre `~/repositories/*/docs/mudancas/`. No crontab do Gabriel
+(`crontab -e`), a cada 30 min, com log fora do git:
+
+```
+*/30 * * * * cd ~/repositories/claude-orchestrator && /snap/bin/task rodada:frota >> .rodada-frota.log 2>&1
+```
+
+O CSV fica sujo no working tree entre sessões — é esperado; o commit é no `/session-end` daqui.
 
 **Piloto proposto originalmente:** LeadsHug, uma das 5 queries do `task audit:escopo` (`inbox/historico.service.ts`
 ou `inbox/conversations.service.ts`) — pequena, com risco real (regra 0), e com teste cross-tenant

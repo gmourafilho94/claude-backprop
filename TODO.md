@@ -6,9 +6,15 @@ pode quebrar — o mesmo formato dos outros repos.
 ## 1. O piloto do backpropagation — o primeiro loop fechado
 - **Dono:** Gabriel (abre) → gateway_unifast (`/expectativa` → implementação → `/confrontar`)
 - **Depende de:** nada — está tudo instalado
-- **Estado (2026-08-26):** aberto no gateway como M-0001 (fase 1 do convite), expectativa escrita e
-  parada na aprovação (passo 0 — o veredito no inbox — não foi dado; lacuna R registrada); 13 observações em `docs/acompanhamento/rodadas.csv`. Duas contradições no
-  contrato aprovado achadas pela expectativa (causa `E` antes do diff). O LeadsHug vira segundo piloto
+- **Estado (2026-08-26): FECHOU.** M-0001 `005f39e`→`cc827fe`, CONFORME em 1 confronto, 30
+  observações em `rodadas.csv`, primeira linha da tabela preenchida. O que o loop devolveu ao
+  framework: (a) causa `R` real — `confrontar.py:69` trata `testes:` como caminho e o `TEMPLATE.md`
+  se contradiz → vai para o kit (item 4); (b) `arquivos:` ampliado 10→16 depois da implementação,
+  com motivo, **sem causa atribuída pelo qa-tester** → decidir na manutenção se isso é `E` (a
+  expectativa subestimou o raio da mudança) e se o desenho permite ampliar no meio; (c) o veredito
+  do inbox nunca foi dado — a ficha fechou com a proposta `aguardando-veredito`; (d) o `## Confronto`
+  tem ~150 linhas — custo a medir. Falta: `contracts:propagate` no stack e a fase 4 no painel
+  (loop 2); o LeadsHug é o terceiro
 - **Pronto quando:** M-0001 fecha com `## Confronto`, veredito e `causa:`; a primeira linha da tabela
   de `docs/acompanhamento/fasthub-e-leadshug.md` preenchida; depois `contracts:propagate` no stack e a
   fase 4 reentra no `fast_hub_front`
@@ -21,6 +27,9 @@ pode quebrar — o mesmo formato dos outros repos.
   parou e esperou), tempo por etapa, `task confrontar` colado no confronto, e a coluna
   `reclassificadas por pessoa` (nasce na manutenção — item 8)
 - **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
+- **Cron (2026-08-26):** `task rodada:frota` varre todos os repos com fichas; a linha do crontab está
+  no `README` do acompanhamento. Rodar de 30 em 30 min captura o estado intermediário (working tree)
+  que um `git log` depois não devolve
 
 ## 2. Este repositório sob o próprio framework
 - **Dono:** loop principal (`.claude/**` nunca é delegado)
@@ -44,7 +53,10 @@ pode quebrar — o mesmo formato dos outros repos.
   `fast_hub_front/claude-framework/`) mais o que a rodada de 2026-08-24 produziu: `check-bu-scope`
   parametrizado, `check-arvores-congeladas`, `sufixos_sinteticos`, `auto-test-runner` por app,
   `artifact-reminder` por config, `docs/mudancas/` + `/expectativa` + `/confrontar` + hook de escopo,
-  CI com `guardrails`; manifesto `.claude/framework.json` com versão
+  CI com `guardrails`; manifesto `.claude/framework.json` com versão. **Correção herdada do loop 1
+  (causa R, M-0001 do gateway):** `testes:` no formato `arquivo > describe > it` e `confrontar.py`
+  conferindo `describe`/`it` no arquivo em vez de `os.path.exists`; o `TEMPLATE.md:11-12` com um
+  formato só. O coletor daqui (`capturar_rodada.py`) já separa em ` > ` — não deixar os dois divergirem
 - **Regras que incidem:** 1, 4
 
 ## 5. `task doctor` da frota

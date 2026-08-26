@@ -23,12 +23,11 @@ sh("git", "init", "-q"); sh("git", "config", "user.email", "t@t"); sh("git", "co
 open(os.path.join(repo, "docs", "inbox", "prop.md"), "w").write("---\nestado: aguardando-veredito\n---\n")
 open(os.path.join(repo, "test", "a.spec.ts"), "w").write("x")
 sh("git", "add", "."); sh("git", "commit", "-qm", "test: expectativa")
-exp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
 open(os.path.join(repo, "docs", "mudancas", "M-0007-x.md"), "w").write(f"""---
 id: M-0007
 origem: inbox docs/inbox/prop.md
 status: em-execucao
-expectativa_commit: {exp}
+expectativa_commit: {{exp0}}
 arquivos:
   - src/a.ts
   - test/**
@@ -44,6 +43,10 @@ artefatos:
   - `I` desviou — hunk
   - `?` não sei
 """)
+sh("git", "add", "docs/mudancas"); sh("git", "commit", "-qm", "chore: ficha")
+exp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+f = os.path.join(repo, "docs", "mudancas", "M-0007-x.md"); t = open(f).read()
+open(f, "w").write(t.replace(f"expectativa_commit: {{exp0}}", f"expectativa_commit: {exp}").replace("  - test/**\n", "  - test/**\n  # ampliado depois\n  - src/ampliado.ts\n"))
 open(os.path.join(repo, "src", "a.ts"), "w").write("dentro")
 open(os.path.join(repo, "src", "fora.ts"), "w").write("fora")
 slug = repo.replace("/", "-").replace("_", "-")
@@ -78,6 +81,9 @@ espera("transcrição: comando /expectativa" in ev, "comando na transcrição")
 espera("transcrição: subagente qa-tester" in ev, "subagente na transcrição")
 espera(any(k.startswith("transcrição: hook") and ev[k]["resultado"] == "sinal" for k in ev), "hook negando → sinal")
 espera("1 mensagens do usuário" in ev["transcrição: intervenções do usuário"]["observado"], "conta mensagens do usuário (lista de texto), ignora sidechain")
+esc = ev["ficha: arquivos: mudou depois da expectativa"]
+espera(esc["resultado"] == "sinal" and "+1" in esc["observado"] and "src/ampliado.ts" in esc["observado"], "ampliação de arquivos: detectada (comentário ignorado)")
+espera("3 arquivos" in ev["ficha: escopo declarado"]["observado"], "lista ignora comentário e conta o ampliado")
 espera(all(x["rodada"] == "1" and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
 # idempotência
 r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",

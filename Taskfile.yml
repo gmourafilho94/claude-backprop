@@ -23,3 +23,16 @@ tasks:
     desc: Testa o coletor contra um repositório e uma transcrição sintéticos
     cmds:
       - python3 scripts/test_capturar_rodada.py
+
+  rodada:frota:
+    desc: >-
+      Captura todas as fichas de todos os repos de ~/repositories que têm docs/mudancas/ (para o cron;
+      log em .rodada-frota.log). Uso: task rodada:frota
+    cmds:
+      - |
+        for r in $(ls -d "$HOME"/repositories/*/docs/mudancas 2>/dev/null); do
+          repo=$(dirname "$(dirname "$r")")
+          [ -n "$(ls "$r" | grep -E '^M-[0-9]{4}-')" ] || continue
+          echo "== $(date +%FT%T) $repo"
+          python3 scripts/capturar_rodada.py "$repo" | tail -1
+        done
