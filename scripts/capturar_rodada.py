@@ -184,7 +184,7 @@ def observar(root, nome_repo, ficha_rel, desde, hoje):
                                  esperado_pelo_desenho="a expectativa fixa o escopo antes do código; ampliar no meio é a ficha incompleta (E) ou o hook contornado",
                                  observado=f"+{len(mais)} −{len(menos)} vs {exp}" + (f"; +: {'; '.join(mais)[:200]}" if mais else "") + (f"; −: {'; '.join(menos)[:120]}" if menos else ""),
                                  resultado="sinal", evidencia=f"git show {exp}:{ficha_rel} arquivos: {len(a0)} → {len(a1)}"))
-    if status in ("em-execucao", "confrontada", "fechada") or exp:
+    if status in ("em-execucao", "confrontada") or (exp and status != "fechada"):
         mud = mudados(root, exp)
         fora = sorted(a for a in mud if not any(bate(a, g) for g in arquivos) and not a.startswith(SEMPRE))
         dentro = sorted(a for a in mud if a not in fora)
