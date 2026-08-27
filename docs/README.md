@@ -6,6 +6,8 @@
 | [`acompanhamento/`](acompanhamento/) | Está funcionando? Só o observável, por caso real |
 
 Origem do framework: `gateway_unifast/GUIA-IMPLEMENTACAO.md`. Auditoria da frota (2026-08-19):
-<https://claude.ai/code/artifact/aab3e3ca-ee03-43ed-a43e-e071d01e25a1>.
+<https://claude.ai/code/artifact/aab3e3ca-ee03-43ed-a43e-e071d01e25a1>. O Livro de Treino (o loop, como
+usar, o que os loops mediram, os gaps, a cascata desenhada — 2026-08-27):
+<https://claude.ai/code/artifact/981c3bfb-3770-4be7-8497-54ac79e8d265>.
 
 Se você gastou mais de duas ferramentas descobrindo algo sobre o framework, isso vira doc aqui.
