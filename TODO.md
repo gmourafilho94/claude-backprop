@@ -85,7 +85,10 @@ pode quebrar — o mesmo formato dos outros repos.
   isso a proposta consumidor → núcleo (`gateway_unifast/docs/inbox/`, criada 2026-08-25) não é atalho
   para aproveitar leitura cara: é **o canal por onde produto entra**. O núcleo nunca origina produto;
   origina decisão técnica (ADR) e devolve veredito. O contrato é o ponto de encontro
-- **Pronto quando:** desenho aceito com três decisões: (a) o inbox reverso como canal de primeira
+- **Pronto quando:** desenho aceito com três decisões: (a0) **aceitar um `conflito:`** — o loop 2 mostrou a lacuna e o modelo inventou a saída (estado→pendente →
+  propagate → em-andamento, sessão do follower rodando task no stack). Candidato: `task contracts:aceitar <slug>`
+  no stack, que regrava o sha e exige uma linha "li a mudança" no inbox — e o hook do follower recusa
+  commit com `conflito:` presente, ponto; (a) o inbox reverso como canal de primeira
   classe — quem pode escrever nele, README do gateway reescrito, o veredito volta por
   `avisos:propagate`; (b) a ficha ganha `bloqueada_por:` apontando para a proposta, e o `/session-end`
   fecha sessão com ficha bloqueada sem chamar de DIVERGE; (c′) **worktree por loop** — duas sessões na mesma working tree do núcleo (M-0001 fechando enquanto o
