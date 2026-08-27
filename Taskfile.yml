@@ -30,9 +30,7 @@ tasks:
       log em .rodada-frota.log). Uso: task rodada:frota
     cmds:
       - |
-        for r in $(ls -d "$HOME"/repositories/*/docs/mudancas 2>/dev/null); do
-          repo=$(dirname "$(dirname "$r")")
-          [ -n "$(ls "$r" | grep -E '^M-[0-9]{4}-')" ] || continue
+        for repo in $(ls -d "$HOME"/repositories/*/docs/mudancas "$HOME"/repositories/*/docs/inbox 2>/dev/null | xargs -n1 dirname | xargs -n1 dirname | sort -u); do
           echo "== $(date +%FT%T) $repo"
           python3 scripts/capturar_rodada.py "$repo" | tail -1
         done

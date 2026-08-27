@@ -241,6 +241,27 @@ def observar(root, nome_repo, ficha_rel, desde, hoje):
     return out
 
 
+def observar_inboxes(root, nome_repo, hoje):
+    pasta = os.path.join(root, "docs", "inbox")
+    out = []
+    if not os.path.isdir(pasta):
+        return out
+    for n in sorted(os.listdir(pasta)):
+        if not n.endswith(".md") or n == "README.md":
+            continue
+        fm, _ = frontmatter(open(os.path.join(pasta, n), encoding="utf-8").read())
+        slug, est = campo(fm, "contrato") or n[:-3], campo(fm, "estado")
+        base = dict(data=hoje, repo=nome_repo, mudanca=f"inbox:{slug}"[:40], contrato=slug, fonte="observado (inbox)")
+        m = re.search(r"^conflito:\n((?:[ \t]+[^\n]*\n?)*)", fm, re.M)
+        if m and est != "entregue":
+            det = campo(m.group(1).replace("  ", ""), "detectado_em")
+            out.append(linha(base, etapa="propagacao", evento="inbox: conflito de artefato com trabalho em andamento",
+                             esperado_pelo_desenho="ADR-0022 §5: artefato mudou sob inbox em-andamento → conflito grita; o hook bloqueia commit até resolver",
+                             observado=f"estado={est}; conflito detectado_em={det}; o hook compara com o sha antigo — commit bloqueado até alguém aceitar o conflito (caminho não documentado)",
+                             resultado="lacuna", evidencia=f"docs/inbox/{n} conflito detectado_em={det} estado={est}"))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", help="caminho do repositório alvo")
@@ -253,18 +274,23 @@ def main():
     root = os.path.abspath(os.path.expanduser(a.repo))
     nome_repo = os.path.basename(root)
     pasta = os.path.join(root, "docs", "mudancas")
+    if not os.path.isdir(pasta) and not os.path.isdir(os.path.join(root, "docs", "inbox")):
+        print(f"{root}: sem docs/mudancas/ nem docs/inbox/ — nada a capturar"); return 1
     if not os.path.isdir(pasta):
-        print(f"{root}: sem docs/mudancas/ — nada a capturar"); return 1
-    fichas = [f"docs/mudancas/{n}" for n in sorted(os.listdir(pasta))
+        pasta = None
+    fichas = [] if not pasta else [f"docs/mudancas/{n}" for n in sorted(os.listdir(pasta))
               if n.endswith(".md") and n not in ("README.md", "TEMPLATE.md") and (not a.mudanca or n.startswith(a.mudanca))]
-    if not fichas:
-        print(f"nenhuma ficha {a.mudanca or ''} em {pasta}"); return 1
 
     existentes = list(csv.DictReader(open(a.csv, encoding="utf-8"))) if os.path.exists(a.csv) else []
     chaves = {(r["repo"], r["mudanca"], r["evento"], r["evidencia"]) for r in existentes}
     prox = max([int(r["rodada"]) for r in existentes if r["rodada"].isdigit()] or [0]) + 1
 
     novas = []
+    if not a.mudanca:
+        for r in observar_inboxes(root, nome_repo, a.hoje):
+            r["rodada"] = next((x["rodada"] for x in existentes if x["repo"] == nome_repo and x["contrato"] == r["contrato"]), "") or "-"
+            if (r["repo"], r["mudanca"], r["evento"], r["evidencia"]) not in chaves:
+                chaves.add((r["repo"], r["mudanca"], r["evento"], r["evidencia"])); novas.append(r)
     for rel in fichas:
         obs = observar(root, nome_repo, rel, a.desde or data_da_ficha(root, rel), a.hoje)
         mid = obs[0]["mudanca"]

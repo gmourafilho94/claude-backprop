@@ -21,6 +21,7 @@ def sh(*a):
 
 sh("git", "init", "-q"); sh("git", "config", "user.email", "t@t"); sh("git", "config", "user.name", "t")
 open(os.path.join(repo, "docs", "inbox", "prop.md"), "w").write("---\nestado: aguardando-veredito\n---\n")
+open(os.path.join(repo, "docs", "inbox", "c.md"), "w").write("---\ncontrato: c\nestado: em-andamento\nartefatos:\n  api.yml: sha256:a\nconflito:\n  detectado_em: 2030-01-01\n  api.yml: sha256:b\n---\n")
 open(os.path.join(repo, "test", "a.spec.ts"), "w").write("x")
 sh("git", "add", "."); sh("git", "commit", "-qm", "test: expectativa")
 open(os.path.join(repo, "docs", "mudancas", "M-0007-x.md"), "w").write(f"""---
@@ -64,7 +65,7 @@ with open(os.path.join(tdir, "abcdef12-sessao.jsonl"), "w") as f:
 
 out_csv = os.path.join(tmp, "rodadas.csv")
 env = dict(os.environ, HOME=home)
-r = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
+r = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "--desde", "2030-01-01",
                     "--csv", out_csv, "--hoje", "2030-01-02"], env=env, capture_output=True, text=True)
 assert r.returncode == 0, r.stderr
 rows = list(csv.DictReader(open(out_csv)))
@@ -84,7 +85,9 @@ espera("1 mensagens do usuário" in ev["transcrição: intervenções do usuári
 esc = ev["ficha: arquivos: mudou depois da expectativa"]
 espera(esc["resultado"] == "sinal" and "+1" in esc["observado"] and "src/ampliado.ts" in esc["observado"], "ampliação de arquivos: detectada (comentário ignorado)")
 espera("3 arquivos" in ev["ficha: escopo declarado"]["observado"], "lista ignora comentário e conta o ampliado")
-espera(all(x["rodada"] == "1" and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
+cf = ev["inbox: conflito de artefato com trabalho em andamento"]
+espera(cf["resultado"] == "lacuna" and cf["contrato"] == "c" and cf["repo"] == "alvo_x", "inbox com conflito → lacuna, sem ficha")
+espera(all(x["rodada"] == "1" or x["mudanca"].startswith("inbox:") and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
 # idempotência
 r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
                      "--csv", out_csv, "--hoje", "2030-01-03"], env=env, capture_output=True, text=True)
