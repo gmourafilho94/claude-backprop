@@ -26,6 +26,9 @@ pode quebrar — o mesmo formato dos outros repos.
   automáticas na rodada 1. O que ainda não captura: paradas para aprovação (quantas vezes o modelo
   parou e esperou), tempo por etapa, `task confrontar` colado no confronto, e a coluna
   `reclassificadas por pessoa` (nasce na manutenção — item 8)
+- **Falta no coletor (2026-08-27):** contrato em `rascunhos/`/ADR `proposto` que toca arquivos de ficha
+  recente (colisão entre sessões paralelas — caso ADR-0026 × M-0001); `depende_de_contrato` vazio com
+  contrato anterior `em-andamento` no mesmo follower
 - **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
 - **Cron (2026-08-26):** `task rodada:frota` varre todos os repos com fichas; a linha do crontab está
   no `README` do acompanhamento. Rodar de 30 em 30 min captura o estado intermediário (working tree)
@@ -85,7 +88,8 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Pronto quando:** desenho aceito com três decisões: (a) o inbox reverso como canal de primeira
   classe — quem pode escrever nele, README do gateway reescrito, o veredito volta por
   `avisos:propagate`; (b) a ficha ganha `bloqueada_por:` apontando para a proposta, e o `/session-end`
-  fecha sessão com ficha bloqueada sem chamar de DIVERGE; (c) `task fila` mostra, por fase, dono ×
+  fecha sessão com ficha bloqueada sem chamar de DIVERGE; (c′) **worktree por loop** — duas sessões na mesma working tree do núcleo (M-0001 fechando enquanto o
+  0026 era escrito) é a dor de 05/08 de volta; `contrato/<slug>` vira worktree, não só branch; (c) `task fila` mostra, por fase, dono ×
   estado da ficha × o que a bloqueia — "quanto falta" lido dos arquivos, nunca editado. Verificação:
   fase 4 do convite reentra no painel depois da fase 1 e a fila mostra o contrato passando a entregue
 - **Regras que incidem:** 1, 2, 4
