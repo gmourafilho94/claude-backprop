@@ -99,7 +99,11 @@ pode quebrar — o mesmo formato dos outros repos.
 
 ## 8. Sessão de manutenção — o passo de atualização dos pesos
 - **Dono:** Gabriel + loop principal
-- **Depende de:** ≥ 2 loops fechados
+- **Depende de:** ≥ 2 loops fechados — **quase lá (2026-08-27):** loop 2 confrontado CONFORME, falta
+  `/session-end`. Primeiro candidato a causa repetida: **frontmatter da ficha admite prosa e o
+  verificador mecânico só lê caminho** (núcleo `testes:` → R; painel `artefatos:` → E). A manutenção
+  decide: é a mesma causa? o ajuste é no TEMPLATE, no parser, ou nos dois? e a reclassificação
+  começa aqui (o núcleo disse R, o painel disse E)
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3

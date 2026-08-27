@@ -18,6 +18,7 @@ registro por loop fechado; as linhas vêm dos `## Confronto` em `docs/mudancas/`
 | Data | Repo | Mudança | Loops até CONFORME | ✗ fora do escopo | testes alterados | causas (E/I/R/D/?) | reclassificadas por pessoa |
 |---|---|---|---|---|---|---|---|
 | 2026-08-26 | gateway_unifast | M-0001 — fase 1 de `o-convite-nasce-com-grant` (`005f39e`→`cc827fe`) | 1 | 0 pelo `task confrontar` — mas `arquivos:` foi ampliado 10→16 **depois** da implementação, com motivo escrito na ficha | 1 invertido (`usuarios.e2e-spec.ts`, justificado), 1 helper de assinatura, 6 e2e adaptados à chamada nova; nenhuma asserção relaxada (relato do confronto) | R=1 (5 ✗ mecânicos com a mesma causa: `confrontar.py:69` trata `testes:` como caminho; `TEMPLATE.md:11-12` se contradiz) · E=2 antes do diff (contradições no contrato) · ampliação de escopo **sem causa atribuída** | pendente (Gabriel) |
+| 2026-08-27 | fast_hub_front | M-0001 — fase 4 de `o-convite-nasce-com-grant` (`13a88b7`→`848d6f7`; **confrontada**, `/session-end` e fase 3 pendentes) | 1 | 0 — `arquivos:` idêntico ao da expectativa | 0 (`git diff -- test/` vazio, observado) | E=2 (`artefatos:` com prosa × parser literal — **mesma raiz do R do núcleo**) · R=2 autodeclarados pelo loop principal (aceite de `conflito:` inexistente; `artefatos:` literal) · D=1 (aprovação reinterpretada como aceite do conflito) | pendente (Gabriel) |
 
 **Piloto de fato (2026-08-26):** `gateway_unifast`, fase 1 de `o-convite-nasce-com-grant` (M-0001) —
 a fase que bloqueava a V1 do FastHub. O registro evento a evento, para planilha, está em

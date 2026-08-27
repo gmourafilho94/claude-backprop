@@ -52,6 +52,8 @@ def lista(fm, nome):
 
 
 def bate(caminho, glob):
+    if caminho == glob or caminho.startswith(glob.rstrip("/") + "/"):
+        return True
     if glob.endswith("/"):
         return caminho.startswith(glob)
     if fnmatch(caminho, glob):
@@ -64,8 +66,9 @@ def bate(caminho, glob):
 def secao_confronto(corpo):
     m = re.search(r"^## Confronto\n(.*?)(?=^## |\Z)", corpo, re.S | re.M)
     s = m.group(1) if m else ""
-    preenchido = bool(re.search(r"\*\*Veredito:\s*(CONFORME|DIVERGE)\*\*(?!\s*\|)", s))
-    veredito = re.search(r"\*\*Veredito:\s*(CONFORME|DIVERGE)\*\*(?!\s*\|)", s)
+    pat = r"Veredito:?\**:?\s*\**\s*(CONFORME|DIVERGE)\b(?!\s*\|)"
+    veredito = re.search(pat, s)
+    preenchido = veredito is not None
     causas = re.findall(r"^\s*-\s*`([EIRD?])`", s, re.M) if preenchido else []
     return preenchido, (veredito.group(1) if veredito else ""), causas
 
@@ -131,7 +134,7 @@ def eventos_transcricao(root, desde):
                 for x in c:
                     if x.get("type") == "tool_result" and x.get("is_error"):
                         s = json.dumps(x.get("content"), ensure_ascii=False)
-                        if re.search(r"hook", s, re.I):
+                        if re.search(r"PreToolUse|PostToolUse|hook error|BLOQUEADO|blocked by hook", s, re.I):
                             evs.append(("hook", s[:160], sid, ts))
             elif t == "assistant" and isinstance(c, list):
                 for x in c:

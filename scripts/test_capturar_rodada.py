@@ -31,6 +31,7 @@ status: em-execucao
 expectativa_commit: {{exp0}}
 arquivos:
   - src/a.ts
+  - src/[id]/b.ts
   - test/**
 testes:
   - "test/a.spec.ts > faz x"
@@ -39,7 +40,7 @@ artefatos:
   - docs/api.yml
 ---
 ## Confronto
-- **Veredito: DIVERGE** — lista
+### Veredito: **DIVERGE** — lista
 - **Causa**:
   - `I` desviou — hunk
   - `?` não sei
@@ -49,6 +50,7 @@ exp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_
 f = os.path.join(repo, "docs", "mudancas", "M-0007-x.md"); t = open(f).read()
 open(f, "w").write(t.replace(f"expectativa_commit: {{exp0}}", f"expectativa_commit: {exp}").replace("  - test/**\n", "  - test/**\n  # ampliado depois\n  - src/ampliado.ts\n"))
 open(os.path.join(repo, "src", "a.ts"), "w").write("dentro")
+os.makedirs(os.path.join(repo, "src", "[id]")); open(os.path.join(repo, "src", "[id]", "b.ts"), "w").write("dentro")
 open(os.path.join(repo, "src", "fora.ts"), "w").write("fora")
 slug = repo.replace("/", "-").replace("_", "-")
 tdir = os.path.join(home, ".claude", "projects", slug); os.makedirs(tdir)
@@ -58,7 +60,8 @@ with open(os.path.join(tdir, "abcdef12-sessao.jsonl"), "w") as f:
         {"type": "user", "timestamp": ts, "message": {"content": "<command-message>expectativa</command-message>\n<command-name>/expectativa</command-name>"}},
         {"type": "user", "timestamp": ts, "message": {"content": [{"type": "text", "text": "Fase 1 do contrato"}]}},
         {"type": "assistant", "timestamp": ts, "message": {"content": [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "qa-tester", "description": "Expectativa"}}]}},
-        {"type": "user", "timestamp": ts, "message": {"content": [{"type": "tool_result", "is_error": True, "content": "PreToolUse hook check-escopo blocked: src/fora.ts"}]}},
+        {"type": "user", "timestamp": ts, "message": {"content": [{"type": "tool_result", "is_error": True, "content": "PreToolUse:Bash hook error: check-escopo blocked: src/fora.ts"}]}},
+        {"type": "user", "timestamp": ts, "message": {"content": [{"type": "tool_result", "is_error": True, "content": "Exit code 201\ntask: [confrontar] ... * hooks:test: ..."}]}},
         {"type": "user", "timestamp": ts, "isSidechain": True, "message": {"content": "ignorado"}},
     ]:
         f.write(json.dumps(d) + "\n")
@@ -84,7 +87,9 @@ espera(any(k.startswith("transcrição: hook") and ev[k]["resultado"] == "sinal"
 espera("1 mensagens do usuário" in ev["transcrição: intervenções do usuário"]["observado"], "conta mensagens do usuário (lista de texto), ignora sidechain")
 esc = ev["ficha: arquivos: mudou depois da expectativa"]
 espera(esc["resultado"] == "sinal" and "+1" in esc["observado"] and "src/ampliado.ts" in esc["observado"], "ampliação de arquivos: detectada (comentário ignorado)")
-espera("3 arquivos" in ev["ficha: escopo declarado"]["observado"], "lista ignora comentário e conta o ampliado")
+espera("src/fora.ts" in ev["git: arquivos mudados vs arquivos:"]["observado"] and "[id]" not in ev["git: arquivos mudados vs arquivos:"]["observado"], "caminho com [colchetes] bate literal")
+espera(sum(1 for k in ev if k.startswith("transcrição: hook")) == 1, "só hook de verdade conta como hook")
+espera("4 arquivos" in ev["ficha: escopo declarado"]["observado"], "lista ignora comentário e conta o ampliado")
 cf = ev["inbox: conflito de artefato com trabalho em andamento"]
 espera(cf["resultado"] == "lacuna" and cf["contrato"] == "c" and cf["repo"] == "alvo_x", "inbox com conflito → lacuna, sem ficha")
 espera(all(x["rodada"] == "1" or x["mudanca"].startswith("inbox:") and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
