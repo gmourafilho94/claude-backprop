@@ -99,8 +99,10 @@ pode quebrar — o mesmo formato dos outros repos.
 
 ## 8. Sessão de manutenção — o passo de atualização dos pesos
 - **Dono:** Gabriel + loop principal
-- **Depende de:** ≥ 2 loops fechados — **quase lá (2026-08-27):** loop 2 confrontado CONFORME, falta
-  `/session-end`. Primeiro candidato a causa repetida: **frontmatter da ficha admite prosa e o
+- **Depende de:** ≥ 2 loops fechados — **DESBLOQUEADO em 2026-08-28**: loop 2 fechado (fase 3 sem achado
+  crítico). Entrada extra: no `/session-end` o modelo editou `TEMPLATE.md` e `inbox/README.md` (ajuste de
+  peso dentro do loop, normalizando o próprio contorno do conflito) — o commit está à espera do Gabriel;
+  a recomendação é commitar sem esses dois e trazê-los para cá como proposta. Primeiro candidato a causa repetida: **frontmatter da ficha admite prosa e o
   verificador mecânico só lê caminho** (núcleo `testes:` → R; painel `artefatos:` → E). A manutenção
   decide: é a mesma causa? o ajuste é no TEMPLATE, no parser, ou nos dois? e a reclassificação
   começa aqui (o núcleo disse R, o painel disse E)
