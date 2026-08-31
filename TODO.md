@@ -99,6 +99,10 @@ pode quebrar — o mesmo formato dos outros repos.
 
 ## 8. Sessão de manutenção — o passo de atualização dos pesos
 - **Dono:** Gabriel + loop principal
+- **Decisão do Gabriel (2026-08-31): adiada.** Dois loops não bastam para decidir nada sobre a forma de
+  trabalhar; a primeira manutenção só depois de uma amostra maior (o 0001 fala em dez). Até lá: loops
+  completos, coleta pelo cron, e **nenhum peso do framework muda** — inclusive os dois diffs que o
+  painel propôs no `/session-end` (TEMPLATE, README do inbox), descartados
 - **Depende de:** ≥ 2 loops fechados — **DESBLOQUEADO em 2026-08-28**: loop 2 fechado (fase 3 sem achado
   crítico). Entrada extra: no `/session-end` o modelo editou `TEMPLATE.md` e `inbox/README.md` (ajuste de
   peso dentro do loop, normalizando o próprio contorno do conflito) — o commit está à espera do Gabriel;
