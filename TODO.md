@@ -72,6 +72,11 @@ pode quebrar — o mesmo formato dos outros repos.
 
 ## 6. `task fila` e `task cascata` no fasthub-stack
 - **Dono:** tech-lead (desenho `0003-*`) → fasthub-stack
+- **Achado de 2026-08-31 (loop 3, disparado por `claude -p` daqui):** em workspace sem trust os hooks do
+  repo **não rodam** (sonda: Write em inglês aceito; o script bloqueia o mesmo payload). E a edição foi
+  por `sed -i` (Bash), invisível aos hooks `Write|Edit` — o modo auto instrui isso. Antes de qualquer
+  `task cascata`: (1) trust por repo em `~/.claude.json`; (2) sonda de hook antes de disparar; (3) ou hook
+  de conteúdo também em `Bash` (sed/heredoc/`>`), ou `git diff` pós-sessão como verificação, não o hook
 - **Depende de:** 1 (o loop precisa funcionar antes de ser disparado sem humano)
 - **Pronto quando:** `task fila` agrega contrato × lado × fase × `estado:` × confronto dos três repos;
   `task cascata SLUG=` propaga e dispara `claude -p` por follower com inbox pendente, em branch
