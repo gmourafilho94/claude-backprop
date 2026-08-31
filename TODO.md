@@ -29,6 +29,9 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Falta no coletor (2026-08-27):** contrato em `rascunhos/`/ADR `proposto` que toca arquivos de ficha
   recente (colisão entre sessões paralelas — caso ADR-0026 × M-0001); `depende_de_contrato` vazio com
   contrato anterior `em-andamento` no mesmo follower
+- **Estado (2026-08-31):** 4 loops fechados (núcleo M-0001, painel M-0001, núcleo inline `::`, painel M-0002),
+  ~110 observações; os loops 3 e 4 foram disparados daqui por `claude -p` em sessão própria do repo, com a
+  pessoa aprovando nos pontos de parada — a cascata à mão, com o orchestrator como mão
 - **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
 - **Cron (2026-08-26):** `task rodada:frota` varre todos os repos com fichas; a linha do crontab está
   no `README` do acompanhamento. Rodar de 30 em 30 min captura o estado intermediário (working tree)
