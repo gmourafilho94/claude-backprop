@@ -16,4 +16,5 @@ Se você gastou mais de duas ferramentas descobrindo algo sobre o framework, iss
 
 Stage da V1 do FastHub (2026-09-01): checklist do runbook de e-mail
 <https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d> e o QA da V1 (funcionalidades + roteiro)
-<https://claude.ai/code/artifact/0396f1ba-0804-48fd-99ab-7708f8d4f782>.
+<https://claude.ai/code/artifact/0396f1ba-0804-48fd-99ab-7708f8d4f782>, e o passo a passo da subida
+<https://claude.ai/code/artifact/d2f3c5a2-c0b0-4e89-a4a4-e2bfc558eeda>.
