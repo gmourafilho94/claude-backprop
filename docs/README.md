@@ -13,3 +13,7 @@ com colegas — os gaps na definição dos pesos e a interferência da LLM no pr
 <https://claude.ai/code/artifact/0102bc35-91bd-4cb3-945d-14aaae100b18>.
 
 Se você gastou mais de duas ferramentas descobrindo algo sobre o framework, isso vira doc aqui.
+
+Stage da V1 do FastHub (2026-09-01): checklist do runbook de e-mail
+<https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d> e o QA da V1 (funcionalidades + roteiro)
+<https://claude.ai/code/artifact/0396f1ba-0804-48fd-99ab-7708f8d4f782>.
