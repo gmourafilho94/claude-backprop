@@ -20,6 +20,19 @@ pode quebrar — o mesmo formato dos outros repos.
   fase 4 reentra no `fast_hub_front`
 - **Regras que incidem:** 3 (só o observável)
 
+## 1a. Caminho de stage do FastHub — o que a cascata à mão está tocando (2026-08-31)
+- **Dono:** Gabriel (decisões, ops) → loops disparados daqui por `claude -p`
+- **Feito:** `main.ts` em `'::'` (`65b1680`); e2e do painel contra o stack 15/15 depois do M-0002; `family: 0`
+  já existia (`ab47f50`); `deploy-railway.md` carimbado (`8ae4034`)
+- **Decisão (2026-08-31):** contrato `limite-de-taxa-por-ip-atras-de-um-bff` aprovado **como está** —
+  login chaveia por e-mail, IP fica na borda; **condição de ordem: a fase 2 (Cloudflare, Managed
+  Challenge, runbook) provada antes de a fase 1 subir em stage**. Referências lidas: OWASP Credential
+  Stuffing / Authentication, NIST 800-63B, Cloudflare rate limiting. Adição futura, contrato separado:
+  senhas vazadas no cadastro
+- **Pendente do Gabriel:** fase 2 (Cloudflare); runbook de e-mail (checklist:
+  <https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d>); `TODO.md` e
+  `docker-compose.yml` sujos no stack desde 25/08
+
 ## 1b. O coletor da rodada — feito em 2026-08-26, falta cobrir o fechamento
 - **Dono:** loop principal
 - **Estado:** `task rodada:capturar` lê ficha, git, inbox e transcrição; 13 relatos + 7 observações
