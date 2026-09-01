@@ -37,6 +37,9 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Decisão (2026-09-01): stage sobe de `047f41c` (antes da fase 1 do limite de taxa), com o limitador
   antigo — por produto atrás do BFF — aceito como limitação conhecida; a fase 1 + Cloudflare vão para a v2.**
   Infra (Atlas, Resend, Railway) é o Gabriel
+- **Preparação do stage (2026-09-01):** `railway.json` do núcleo criado (`e513f1c` na main; faltava desde
+  `ab47f50` — o runbook dizia "bloqueado pela trava 1"); branch `stage` do núcleo = `047f41c` + `85a2ab9`;
+  branch `stage` do painel = `034d0a8`. Push das duas é do Gabriel
 - **Pendente do Gabriel:** fase 2 (Cloudflare); runbook de e-mail (checklist:
   <https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d>); `TODO.md` e
   `docker-compose.yml` sujos no stack desde 25/08
