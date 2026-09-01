@@ -39,7 +39,10 @@ pode quebrar — o mesmo formato dos outros repos.
   Infra (Atlas, Resend, Railway) é o Gabriel
 - **Preparação do stage (2026-09-01):** `railway.json` do núcleo criado (`e513f1c` na main; faltava desde
   `ab47f50` — o runbook dizia "bloqueado pela trava 1"); branch `stage` do núcleo = `047f41c` + `85a2ab9`;
-  branch `stage` do painel = `034d0a8`. Push das duas é do Gabriel
+  branch `stage` do painel = `034d0a8`. **Pushadas em 2026-09-01** (gateway `origin/stage`=`85a2ab9`, painel
+  `origin/stage`=`034d0a8`; a `main` do gateway no remoto ficou em `08d6c09`, um atrás de `e513f1c` — só o
+  `railway.json`, que a `stage` já tem). `deploy-railway.md` carimbado (`7602b31`: trava 1 fechada, railway.json
+  pronto, branches do primeiro deploy)
 - **Pendente do Gabriel:** fase 2 (Cloudflare); runbook de e-mail (checklist:
   <https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d>); `TODO.md` e
   `docker-compose.yml` sujos no stack desde 25/08
