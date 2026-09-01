@@ -43,6 +43,9 @@ pode quebrar — o mesmo formato dos outros repos.
   `origin/stage`=`034d0a8`; a `main` do gateway no remoto ficou em `08d6c09`, um atrás de `e513f1c` — só o
   `railway.json`, que a `stage` já tem). `deploy-railway.md` carimbado (`7602b31`: trava 1 fechada, railway.json
   pronto, branches do primeiro deploy)
+- **Primeiro deploy (2026-09-01):** 503 no cadastro = runbook errado ("não definir PORT" × `${{nucleo.PORT}}`);
+  Railway injetou 8080. Correção: `PORT=3000` explícito + porta literal no painel; runbook em correção no stack.
+  Pedido para o painel: o `catch` de `chamarNucleo` logar código/causa no servidor (ficha pequena)
 - **Pendente do Gabriel:** fase 2 (Cloudflare); runbook de e-mail (checklist:
   <https://claude.ai/code/artifact/65ee856d-2a30-4506-b2e3-39de6f92680d>); `TODO.md` e
   `docker-compose.yml` sujos no stack desde 25/08
