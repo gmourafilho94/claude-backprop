@@ -89,7 +89,13 @@ pode quebrar — o mesmo formato dos outros repos.
   `fast_hub_front/claude-framework/`) mais o que a rodada de 2026-08-24 produziu: `check-bu-scope`
   parametrizado, `check-arvores-congeladas`, `sufixos_sinteticos`, `auto-test-runner` por app,
   `artifact-reminder` por config, `docs/mudancas/` + `/expectativa` + `/confrontar` + hook de escopo,
-  CI com `guardrails`; manifesto `.claude/framework.json` com versão. **Correção herdada do loop 1
+  CI com `guardrails`; manifesto `.claude/framework.json` com versão. **Duas peças novas, da
+  instalação no `unifast_databricks` (2026-09-09):** (a) `check-camadas.py` — hook de direção de
+  dependência dirigido por `config.json -> camadas` (`{arquivos, camada, proibido}`), com 13 casos
+  em `tests/camadas.sh`; generaliza para qualquer "camada A não conhece camada B", não só medalhão;
+  (b) o `check-secrets.py` **não pega** credencial devolvida por `return` (só atribuição
+  `NOME = "valor"`) — o `configs.py` de lá tinha e-mail e senha num `except` e nenhum hook viu. A
+  busca por AST ficou no teste de lá e precisa virar hook. **Correção herdada do loop 1
   (causa R, M-0001 do gateway):** `testes:` no formato `arquivo > describe > it` e `confrontar.py`
   conferindo `describe`/`it` no arquivo em vez de `os.path.exists`; o `TEMPLATE.md:11-12` com um
   formato só. O coletor daqui (`capturar_rodada.py`) já separa em ` > ` — não deixar os dois divergirem
@@ -149,6 +155,32 @@ pode quebrar — o mesmo formato dos outros repos.
   verificador mecânico só lê caminho** (núcleo `testes:` → R; painel `artefatos:` → E). A manutenção
   decide: é a mesma causa? o ajuste é no TEMPLATE, no parser, ou nos dois? e a reclassificação
   começa aqui (o núcleo disse R, o painel disse E)
+- **Entradas de 2026-09-23 — `fasthub_resultados`, dois loops fechados (M-0001 e M-0002).** O
+  repositório rodou o rito inteiro pela primeira vez, e devolveu duas causas com evidência
+  reproduzível. Ambas são de MECANISMO, e por isso vêm para cá:
+  - **`E` — "a ficha exige o que ela mesma proíbe tocar": terceira ocorrência da família.** M-0001
+    pedia o artefato `api.yml` no **Pronto quando** e não o punha em `arquivos:`; M-0002 mandava ler
+    a variável "no `ambiente` como as outras" e não punha `ambiente.ts`. O hook recusaria as duas
+    correções. Junta com o `arquivos:` ampliado 10→16 do M-0001 do gateway (item 1, alínea b), que
+    ficou sem causa atribuída — **aqui o qa-tester atribuiu `E` nas duas**, e o padrão é o mesmo:
+    a lista é escrita antes de se saber o raio, e o **Como** cita arquivos que a lista não tem.
+    Candidato a ajuste: derivar de `artefatos:` e do mapa `config.json` os arquivos que a ficha
+    **obriga** a tocar, e recusar a ficha que os exige sem declará-los — em vez de descobrir no
+    confronto.
+  - **`R` — o escopo declarado não é verificado de fato: dois furos distintos.**
+    (1) `confrontar.py` **isenta** os arquivos de `testes:` da checagem de escopo (`declarados =
+    testes | artefatos` entra na exceção), então um teste ajustado para o diff passar não aparece em
+    nenhuma das duas listas do relatório — que é exatamente o que o `docs/mudancas/README.md` diz
+    que o confronto existe para impedir. Corrobora o achado do loop 1 do gateway sobre `testes:` em
+    `confrontar.py` (item 1, alínea a), por outro caminho.
+    (2) **Os sete guardrails de escrita do kit são `PreToolUse` de `Write|Edit|MultiEdit`.** Escrita
+    por `Bash` — `sed -i`, `tee`, `cat >`, heredoc de `python3` — passa por baixo da camada inteira:
+    escopo da mudança, escopo do produtor, fronteira, segredos, docs pt-BR, log de linha e camada do
+    pipeline. Evidência desta sessão: o loop principal tocou `ambiente.ts` fora do escopo por
+    heredoc **sem nada barrar**, e o qa-tester editou fichas por Bash a sessão inteira. Não é caminho
+    exótico — o ambiente recomenda preferir Bash para edição mecânica. **Guardrail que some quando se
+    troca de ferramenta para a mesma tarefa é convenção com nome de trava**, e isso vale para toda a
+    frota, não só para este produto.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
