@@ -1,0 +1,127 @@
+# 6. Multi-repositório — núcleo, follower, stack
+
+Quando um produto vive em vários repositórios (o FastHub: núcleo, painel, processador, stack), o framework
+acrescenta um protocolo entre eles. Fontes: `gateway_unifast/docs/guides/framework-e-loop-multi-repo.md`,
+`gateway_unifast/docs/adr/0022-*.md` (e a emenda de 2026-08-14), `gateway_unifast/docs/contracts/README.md`,
+`fasthub-stack/scripts/propagar.py` e os papéis do [desenho 0001](../desenho/0001-backpropagation-do-framework.md).
+
+## Papéis
+
+São papéis, não repositórios — um monorepo pode ser os dois.
+
+| Papel | Quem, no FastHub | Possui | Não faz |
+|---|---|---|---|
+| **Núcleo** (core do desenho) | `gateway_unifast` | ADRs, contratos, artefatos (`api.yml`, `queue.yml`, `schema.yml`), o roadmap | escrever em outro repositório |
+| **Follower** (consumidor) | `fast_hub_front` (consome `api.yml`), `fast_api_data_processor` (`queue.yml` + `schema.yml`) | o próprio código e as próprias fichas | decidir contrato |
+| **Stack** (orquestrador da execução) | `fasthub-stack` | **nada** — *"não é dono de código nem de contrato… não commita por ninguém"* | é por isso que é seguro acioná-lo |
+
+- **Follower é quem recebe inbox; núcleo é quem escreve o contrato que os outros consomem.**
+- **Loop ≠ tarefa.** Loop = uma sessão, num repositório, para uma fase. Tarefa = o contrato inteiro (N
+  fases × M lados), que termina quando todos os lados estão `entregue`.
+- **Toda fase tem dono `agente@repo`.** Responsabilidade é direcional; a cascata lê daqui quem acorda.
+
+Por que tudo nasce no núcleo (guia §4): só ele tem `docs/contracts/`, os artefatos como fonte, os ADRs
+estruturais, a regra 19 e o roadmap.
+
+## Uma sessão por repositório
+
+Achado do guia §3.4: esperava-se que, trabalhando num repositório irmão a partir da sessão de outro, os
+hooks do irmão não rodassem. O medido foi o contrário e pior: *"os hooks da raiz continuam rodando em todo
+Write/Edit, inclusive fora da raiz — e podem bloquear trabalho legítimo do outro repositório."* A malha de
+guardrails da sessão-mãe fica ligada no lugar errado, e a certa fica desligada. Conclusão: **uma sessão por
+repositório**, e cascata por `claude -p` no diretório do follower — nunca por subagente da sessão do núcleo.
+
+## Contratos — `docs/contracts/` (no núcleo)
+
+Kanban por pasta:
+
+```
+rascunhos/ ──► aprovados/ ──► em-andamento/ ──► concluidos/
+   (tech-lead,     (destrava os        (algum lado         (todos os lados
+    /grill-me)      consumidores)       começou)            entregues, ou aposentado)
+```
+
+**Quem move é o Gabriel; nenhum agente move arquivo entre pastas.** Contrato morto vai para `concluidos/`
+com três marcas: `**Status:** **aposentado**`, o porquê, e o que sobreviveu.
+
+Frontmatter (ADR-0022): `slug`, `estado: rascunho|aprovado|em-andamento|concluido`, `adr: ["NNNN"]` (entre
+aspas, senão o YAML lê octal), `artefatos: []`, `depende_de_contrato: []`, `lados: [{repo, dono, entrega,
+depende_de}]`.
+
+Corpo: Problema · Fora do escopo · Fases (Produz / Consome / Critério, com `Fase N — <agente@repo> (dono)`)
+· Modelo de dados · API (`min_role`) · Isolamento por tenant · Migração · Definição de pronto.
+
+## Inbox — o sinal que chega ao follower
+
+`task contracts:propagate` (no stack) lê os contratos em `aprovados/` e `em-andamento/` (rascunho nunca
+propaga; contrato sem `lados` é pulado com motivo) e gera, em cada consumidor, `docs/inbox/<slug>.md`:
+
+```yaml
+origem: gateway_unifast
+contrato: <slug>
+propagado_em: <data>
+estado: pendente            # o ÚNICO campo editado à mão: pendente → em-andamento → entregue
+dono: <agente@repo>
+depende_de: …
+depende_de_contrato: …
+artefatos:
+  api.yml: sha256:<hex>
+conflito: {detectado_em: …} # só quando o artefato mudou com o inbox em andamento
+```
+
+- **O sha256 do artefato é a trava.** `check-inbox-sync.py` bloqueia commit no consumidor se o artefato
+  local diverge do registrado.
+- Inbox `em-andamento` nunca tem o sha reescrito em silêncio: o propagador escreve `conflito:`, mantém o
+  hash antigo e sai com erro. **`entregue` é terminal.**
+- Quando todos os lados estão `entregue`, o contrato vai para `concluidos/`.
+
+**O inbox reverso** (`gateway_unifast/docs/inbox/`, desde 2026-08-25): a mão contrária — o follower
+propõe ao núcleo, à mão, com `proposta`, `contrato`, `estado: aguardando-veredito`, `de`, `para`, `data`,
+`urgencia`. O núcleo aceita, aceita em parte ou recusa, e move para `resolvidos/`. É por aqui que a vontade
+de produto, que nasce no painel, entra no núcleo — o núcleo nunca origina produto (item 7 do `TODO.md`).
+
+## Avisos — impacto sem pedido
+
+`docs/avisos/` (escrito só pelo `impact-notifier`) informa outro repositório de uma consequência **sem
+pedir entrega** e sem `estado:`. Frontmatter: `slug`, `origem`, `vigencia: aceito|proposto`,
+`afeta: [{repo, consequencia, exige_acao: false}]`, `onde_ler` (com seção). `task avisos:validate` confere
+as chaves, os caminhos e que `exige_acao` é `false`; `task avisos:propagate` (stack) espalha.
+
+A emenda de 2026-08-14 ao ADR-0022 nomeia as **quatro pernas**: contrato, estado da entrega, aviso e
+pedido.
+
+## O loop canônico (guia §5.4)
+
+```
+ 0  /route
+ 1  tech-lead: rascunho → /grill-me → aprovados/         [PARADA: destrava os consumidores]
+ 2  /flow-feature (no núcleo)
+ 3  task artifacts:all + validate
+ 4  /session-end
+ 5  STACK: task contracts:propagate
+ 6a/6b  painel / processador: leem o inbox → implementam (cada um com /expectativa e /confrontar)
+        → estado: entregue                                (em paralelo)
+ 7  cada repositório commita o seu
+ 8  STACK: task up
+ 9  task artifacts:check
+10  todos os lados entregue → concluidos/
+```
+
+## A cascata — hoje à mão
+
+**Cascata é por artefato, não por edição**: o núcleo muda o artefato e aprova o contrato; o follower reage
+com os próprios agentes e guardrails, em sessão própria. Hoje isso é feito à mão — o orchestrator dispara
+`claude -p` no diretório de cada follower, e a pessoa aprova nos pontos de parada (loops 3 e 4, 2026-08-31).
+
+Achados desse modo (item 6 do `TODO.md`): na sessão `-p` os hooks **rodam**, mas sem *trust* do diretório
+o `allowlist` é ignorado e o classificador do modo auto decide cada comando. Antes de automatizar
+(`task cascata`, `task fila`): *trust* por repositório, sonda de hook no início de cada disparo, e
+verificação do que foi escrito por Bash.
+
+## O que ainda não existe
+
+- `task fila` — a visão contrato × lado × fase × estado × confronto, gerada, nunca editada.
+- `task cascata SLUG=` — propagar e disparar `claude -p` por follower com inbox pendente, em branch (ou
+  worktree) `contrato/<slug>`, nunca push.
+- Aceite formal de `conflito:` (candidato: `task contracts:aceitar <slug>`).
+- `bloqueada_por:` na ficha que espera veredito do núcleo.

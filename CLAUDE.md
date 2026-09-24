@@ -19,6 +19,7 @@ mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo mo
 | Caminho | O que é |
 |---|---|
 | `docs/README.md` | Índice das categorias — comece aqui |
+| `docs/framework/` | A referência do framework como ele está hoje — comece pelo `README.md` dela |
 | `docs/desenho/` | As decisões de desenho do framework, numeradas. Decisão aceita não se edita; muda por decisão nova |
 | `docs/acompanhamento/` | Onde se mede se o desenho funciona nos casos reais (FastHub, LeadsHug) — só o observável |
 | `TODO.md` | A fila deste repositório, em ordem |

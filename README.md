@@ -12,6 +12,7 @@ Hoje ele guarda o **desenho** e o **acompanhamento**; o kit instalável ainda mo
 
 | Pasta | O que é |
 |---|---|
+| `docs/framework/` | **A referência completa do framework** — o que é cada peça, o loop da mudança, instalação, frota e lacunas |
 | `docs/desenho/` | As decisões de desenho do framework — a mais recente é o **backpropagation**: expectativa → diff → causa → ajuste |
 | `docs/acompanhamento/` | Onde medimos se o desenho funciona nos casos reais (FastHub e LeadsHug) |
 

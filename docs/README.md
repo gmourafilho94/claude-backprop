@@ -2,6 +2,7 @@
 
 | Categoria | Pergunta que responde |
 |---|---|
+| [`framework/`](framework/) | O que é o framework e como funciona hoje? A referência completa — princípios, anatomia, agentes, hooks, o loop da mudança, multi-repo, instalação, frota, medição, lacunas |
 | [`desenho/`](desenho/) | Por que o framework é assim? Decisões numeradas: contexto, decisão, consequências, alternativas, **como verificar** |
 | [`acompanhamento/`](acompanhamento/) | Está funcionando? Só o observável, por caso real |
 
