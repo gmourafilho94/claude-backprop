@@ -13,6 +13,9 @@ usar, o que os loops mediram, os gaps, a cascata desenhada — 2026-08-27):
 com colegas — os gaps na definição dos pesos e a interferência da LLM no próprio treino:
 <https://claude.ai/code/artifact/0102bc35-91bd-4cb3-945d-14aaae100b18>.
 
+Versão em página, para leitura (2026-09-24):
+<https://claude.ai/artifact/Y5oYzL8gHRRgEHYAQQezXQ>.
+
 Se você gastou mais de duas ferramentas descobrindo algo sobre o framework, isso vira doc aqui.
 
 Stage da V1 do FastHub (2026-09-01): checklist do runbook de e-mail
