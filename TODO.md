@@ -181,6 +181,18 @@ pode quebrar — o mesmo formato dos outros repos.
     exótico — o ambiente recomenda preferir Bash para edição mecânica. **Guardrail que some quando se
     troca de ferramenta para a mesma tarefa é convenção com nome de trava**, e isso vale para toda a
     frota, não só para este produto.
+- **Entrada de 2026-09-24 — `fasthub_resultados`, M-0003 (a verificação do ID token, à mão).**
+  **A mutação achou o que a leitura não achou.** O qa-tester aplicou treze mutações à implementação;
+  a bateria aprovada no gate matou as nove clássicas, e **quatro sobreviveram** — todas lacunas da
+  EXPECTATIVA (`E`, as três dele, nenhuma do código): a ordem "assinatura antes do corpo" exigida
+  pela metade, o argumento do `exp` não estendido a `iat`/`nbf`, a base64url frouxa que o Node
+  aceita em silêncio, e a fronteira do `exp` errada por um segundo contra a RFC 7519. Nenhuma virou
+  defeito porque a mutação pegou antes. **Candidato a ajuste:** tornar a mutação da implementação
+  parte FIXA do `/confrontar` — hoje é algo que o qa-tester decide fazer, e desta vez decidiu. Dois
+  arranjos que ele inventou e valem avaliar para o kit: o oráculo descartável validando a bateria
+  ANTES do gate (achou nela dois testes que se contradiziam), e os casos do confronto em arquivo
+  SEPARADO do da expectativa, para "nenhum teste aprovado mudou" continuar verificável byte a byte.
+  E o ponto cego do `confrontar.py` (arquivo de teste fora das duas listas) apareceu pela quarta vez.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
