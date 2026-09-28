@@ -29,7 +29,7 @@ sys.path.insert(0, AQUI)
 
 import artefato as art  # noqa: E402
 from provedores.manual import Manual, PassoManual  # noqa: E402
-from provedores.railway import ErroProvedor, Railway, RecusaProvedor  # noqa: E402
+from provedores.railway import USER_AGENT, ErroProvedor, Railway, RecusaProvedor  # noqa: E402
 
 VERBOS = {
     "descobrir": "observar", "status": "observar", "logs": "observar", "saude": "observar",
@@ -247,7 +247,8 @@ class Adaptador:
     def _get(url):
         inicio = time.monotonic()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=15) as r:
+            req = urllib.request.Request(url, method="GET", headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=15) as r:
                 return r.status, int((time.monotonic() - inicio) * 1000), None
         except urllib.error.HTTPError as exc:
             return exc.code, int((time.monotonic() - inicio) * 1000), None

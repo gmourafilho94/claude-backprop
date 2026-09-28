@@ -66,6 +66,7 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 
 | # | Pergunta | fasthub_resultados | unifast_iam |
 |---|---|---|---|
+| 0 | A API aceita o cliente do adaptador? | **não, depois sim** — `descobrir` (9a82aec) deu HTTP 403 `error code: 1010`: o Cloudflare do Railway recusa o `User-Agent` padrão do urllib antes de olhar o token. Confirmado daqui, sem credencial: sem User-Agent → 403/1010; com `claude-orchestrator-implantacao/0004` → a API responde. Corrigido no kit, com caso na suíte | (mesma correção) |
 | 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | ? | ? |
 | 2 | O `conferir` bate com o painel? (o que acusou) | ? | ? |
 | 3 | Push no branch de stage dispara deploy sozinho? | ? | ? |
@@ -73,6 +74,8 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 | 5 | Token de projeto escreve variável (`variableUpsert`)? | ? | ? |
 | 6 | Token de projeto reverte (`deploymentRollback`)? | ? | ? |
 | 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | ? | ? |
+
+**Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 
 ## As implantações do piloto
 

@@ -13,6 +13,10 @@ import urllib.error
 import urllib.request
 
 URL = "https://backboard.railway.com/graphql/v2"
+# O Cloudflare na frente da API recusa o User-Agent padrão do urllib (`Python-urllib/3.x`) com
+# HTTP 403 "error code: 1010", antes de olhar o token. Medido em 2026-09-28 (piloto no
+# fasthub_resultados): sem User-Agent → 403/1010; com este → a API responde.
+USER_AGENT = "claude-orchestrator-implantacao/0004"
 
 
 class ErroProvedor(Exception):
@@ -33,10 +37,14 @@ def _transporte_http(url, cabecalhos, corpo, timeout=30):
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        corpo_erro = exc.read()
+        if exc.code == 403 and b"1010" in corpo_erro:
+            raise ErroProvedor("HTTP 403/1010: o Cloudflare do Railway recusou a assinatura do cliente "
+                               "(User-Agent) antes de olhar a credencial")
         if exc.code == 429:
             espera = exc.headers.get("Retry-After", "?")
             raise ErroProvedor(f"limite da API do Railway (429); tente de novo em {espera}s")
-        raise ErroProvedor(f"HTTP {exc.code} da API do Railway: {exc.read().decode('utf-8', 'replace')[:300]}")
+        raise ErroProvedor(f"HTTP {exc.code} da API do Railway: {corpo_erro.decode('utf-8', 'replace')[:300]}")
     except urllib.error.URLError as exc:
         raise ErroProvedor(f"sem rede até a API do Railway: {exc.reason}")
 
@@ -66,6 +74,7 @@ class Railway:
         else:
             cab = {"Authorization": f"Bearer {self.token}"}
         cab["Content-Type"] = "application/json"
+        cab["User-Agent"] = USER_AGENT
         corpo = json.dumps({"query": consulta, "variables": variaveis or {}}).encode("utf-8")
         resp = self.transporte(URL, cab, corpo)
         if resp.get("errors"):

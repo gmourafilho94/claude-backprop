@@ -417,6 +417,28 @@ class TestRailway(unittest.TestCase):
             p.definir("api", "PORT", "1")
         self.assertEqual(self.enviados, [])
 
+    def test_erro_http_vira_erro_do_provedor(self):
+        """403/1010 ganha nome próprio; qualquer outro código chega com o corpo, sem estourar."""
+        import urllib.error
+        from provedores import railway as rw
+        for codigo, corpo, esperado in ((403, b"error code: 1010", "Cloudflare"), (500, b"boom", "HTTP 500")):
+            erro = urllib.error.HTTPError(rw.URL, codigo, "x", {}, io.BytesIO(corpo))
+            original = rw.urllib.request.urlopen
+            rw.urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(erro)
+            try:
+                with self.assertRaises(rw.ErroProvedor) as ctx:
+                    rw._transporte_http(rw.URL, {}, b"{}")
+                self.assertIn(esperado, str(ctx.exception))
+            finally:
+                rw.urllib.request.urlopen = original
+
+    def test_toda_chamada_leva_user_agent_proprio(self):
+        """Sem ele o Cloudflare do Railway devolve 403/1010 (medido no piloto, 2026-09-28)."""
+        p = self.prov([{"data": {"projectToken": {"projectId": "p1", "environmentId": "e-stage"}}}])
+        p.conferir_credencial()
+        ua = self.enviados[0][0].get("User-Agent", "")
+        self.assertTrue(ua and not ua.startswith("Python-urllib"), ua)
+
     def test_leitura_usa_bearer(self):
         p = self.prov([{"data": {"environment": {"id": "e-stage", "name": "stage"}}}], tipo="leitura")
         p.conferir_credencial()
