@@ -1,0 +1,39 @@
+# Onde e como este produto implanta — o artefato do desenho 0004 (claude-orchestrator).
+# Mudou provedor, serviço, ambiente ou autonomia? É decisão do dono do repositório, e este arquivo
+# acompanha no mesmo commit. O hook `check-implantacao.py` recusa a escrita que o deixa fora da regra.
+#
+# A trava real é a CREDENCIAL, não este arquivo: o token de projeto do Railway vale para um ambiente
+# só, e o adaptador pergunta ao Railway de qual ambiente ele é antes de qualquer chamada.
+
+versao: 1
+provedor: railway          # railway | manual | nenhum | a-definir  (a-definir: o devops PERGUNTA antes de escrever deploy)
+runbook: docs/runbooks/subir-na-railway.md   # o provisionamento — e o que o provedor `manual` aponta
+verificacao: task verificar                  # o que precisa estar verde antes de `publicar`
+
+servicos:
+  api:
+    raiz: apps/api
+    saude: /health                           # GET; 2xx/3xx é saudável
+    railway: { nome: api }                   # o nome do serviço no projeto do Railway
+    env: { arquivo: docs/artifacts/env.yml, secao: variaveis }   # de onde vem "é segredo?"
+  web:
+    raiz: apps/web
+    saude: /
+    railway: { nome: web }
+
+ambientes:
+  stage:
+    tipo: stage                              # local | efemero | stage | producao
+    origem: { branch: stage }                # o branch que o provedor constrói
+    autonomia: operar                        # nenhuma | observar | operar  (provisionar: fase 2)
+    credencial: { variavel: RAILWAY_TOKEN_STAGE, tipo: projeto }   # o NOME; o valor fica em ~/.config/claude-implantacao/
+    railway: { projeto_id: <task implantacao:descobrir -- stage>, ambiente_id: <idem> }
+    urls: { api: https://api-stage.exemplo.up.railway.app, web: https://web-stage.exemplo.up.railway.app }
+    fumaca: task test:fumaca                 # recebe URL_API, URL_WEB e AMBIENTE no ambiente do processo
+
+  producao:
+    tipo: producao
+    origem: { branch: main }                 # a main é do humano: o guard recusa push nela
+    autonomia: nenhuma                       # vira `observar` quando existir a credencial de LEITURA
+    # credencial: { variavel: RAILWAY_LEITURA_PRODUCAO, tipo: leitura }   # OAuth project:viewer — nunca token de projeto
+    # railway: { projeto_id: ..., ambiente_id: ... }

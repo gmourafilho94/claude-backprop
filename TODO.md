@@ -197,6 +197,24 @@ pode quebrar — o mesmo formato dos outros repos.
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
 
+## 9. Implantação declarada, com autonomia por ambiente (desenho `0004`, aceito em 2026-09-28)
+- **Dono:** loop principal (kit, feito) → sessão de cada piloto (instalação) → Gabriel (token de stage,
+  segredos selados, Wait for CI)
+- **Feito (2026-09-28):** `kit/implantacao/` — adaptador, provedores railway/manual, `check-implantacao`,
+  guard com push por destino, modelos (artefato, Taskfile, `devops`), 47 casos verdes (`task kit:test`),
+  conferidos também num layout instalado. Plano e prompts em `docs/acompanhamento/implantacao-piloto.md`
+- **Decisões:** push livre exceto `main`; efêmeros na fase 2; produção só leitura (`nenhuma` até a
+  credencial OAuth `project:viewer`); pilotos fasthub_resultados e unifast_iam em paralelo
+- **Depende de:** o IAM ter a árvore limpa (outra sessão trabalhando lá em 2026-09-28)
+- **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
+  se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
+  leu o log. Nos três repositórios de código do FastHub não há padrão `railway` nem no guard nem no deny
+- **Pronto quando:** os quatro testes empíricos do Railway registrados no acompanhamento (token de projeto
+  escreve variável? reverte? `projectToken` responde? auto-deploy ligado?); suíte do adaptador verde com
+  provedor falso; piloto com 10 implantações em stage pelo agente e zero operação fora da autonomia no
+  `registro.jsonl`
+- **Regras que incidem:** 1, 2, 4
+
 ---
 
 ## Decisões pendentes do Gabriel (fora deste repo, registradas em 2026-08-24)

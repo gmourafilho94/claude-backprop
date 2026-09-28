@@ -1,0 +1,85 @@
+# Acompanhamento — o piloto da implantação declarada (desenho 0004)
+
+Onde se mede se o [0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md) funciona.
+Pilotos: **fasthub_resultados** e **unifast_iam**, em paralelo, cada um em sessão própria (decisão 4,
+2026-09-28). O mecanismo é o [`kit/implantacao/`](../../kit/implantacao/README.md).
+
+## Estado (2026-09-28)
+
+| | fasthub_resultados | unifast_iam |
+|---|---|---|
+| Árvore | limpa, `main`, todas as fichas fechadas | **suja** em `stage` (env.yml, runbook, keycloak — outra sessão trabalhando) |
+| Pode instalar | já | **depois** que o trabalho em curso for commitado (duas sessões na mesma working tree é a dor de 05/08) |
+| CI | nenhum | nenhum |
+| Agente `devops` | não tem | não tem |
+| Push hoje | deny só force; guard bloqueia todo push | deny `git push*` inteiro; guard bloqueia todo push |
+| Serviços | `api` (`/api/saude`, migração no start), `web` (`/`, nginx faz proxy de `/api`) | serviço de domínio (`/saude`), `keycloak` (`/health/ready`) |
+| Verificação | `task check` | `task verificar` (o e2e exige Postgres de pé) |
+
+## Pré-condição: um projeto do Railway por produto (2026-09-28)
+
+O token de projeto vale para **um ambiente de um projeto**. Com cada produto no seu próprio projeto do
+Railway, o token de stage do Resultados não alcança o IAM, e o escopo fica fechado pela credencial, sem
+hook que confira produto por produto. Se os dois estiverem no mesmo projeto, um token de stage alcança
+os serviços dos dois; aí o limite passa a ser só o artefato (código), não a credencial.
+
+**Como verificar:** o primeiro verbo do piloto, `task implantacao:descobrir -- stage`, imprime o projeto
+e os serviços que o token enxerga. Aparecendo serviço de outro produto: **pare** e separe o projeto
+antes de qualquer verbo de `operar`.
+
+## Os prompts de instalação
+
+Rodar **no diretório do repositório**, em sessão interativa (você aprova o commit no fim):
+
+```bash
+cd ~/repositories/fasthub_resultados && claude "Instale o desenho 0004 do claude-orchestrator seguindo ~/repositories/claude-orchestrator/kit/implantacao/README.md, seção 'Instalar num repositório', e as notas deste repositório em ~/repositories/claude-orchestrator/docs/acompanhamento/implantacao-piloto.md (seção fasthub_resultados). Edite só com Write/Edit. Não rode nenhum verbo contra o Railway — isso é depois que o Gabriel gravar a credencial. Pare para eu aprovar o commit."
+cd ~/repositories/unifast_iam        && claude "Instale o desenho 0004 do claude-orchestrator seguindo ~/repositories/claude-orchestrator/kit/implantacao/README.md, seção 'Instalar num repositório', e as notas deste repositório em ~/repositories/claude-orchestrator/docs/acompanhamento/implantacao-piloto.md (seção unifast_iam). Antes de tudo confira que a árvore está limpa; se não estiver, pare e me diga. Edite só com Write/Edit. Não rode nenhum verbo contra o Railway. Pare para eu aprovar o commit."
+```
+
+### Notas — fasthub_resultados
+
+- Serviços: `api` (`apps/api`, `saude: /api/saude`, `env: {arquivo: docs/artifacts/env.yml, secao: variaveis}`)
+  e `web` (`apps/web`, `saude: /`). A `api` parece não ter domínio público (a `web` faz o proxy de
+  `/api`): confirme no runbook; se for assim, `urls.api` é o domínio da `web`.
+- `verificacao: task check`. Credencial: `RAILWAY_TOKEN_RESULTADOS_STAGE`.
+- O `env.yml` tem variáveis sem `segredo:` (`DATABASE_URL`, por exemplo): marque todas, explícito.
+- Hooks `Write|Edit|MultiEdit` hoje: escopo da mudança, escopo do produtor, boundary, secrets, docs,
+  log de linha, camada do pipeline — `check-implantacao.py` entra depois do escopo da mudança. O guard
+  daqui tem `check-inbox-sync` e `check-leitura-de-dado` ao lado: não mexa neles.
+- `session-end.md` ainda cita termos do LeadsHug (levantamento de 2026-09-24): **não** corrija nesta
+  instalação — é outra mudança.
+
+### Notas — unifast_iam
+
+- Serviços: o de domínio (raiz, `saude: /saude`, `env: {arquivo: docs/artifacts/env.yml, secao: servico_de_dominio}`)
+  e `keycloak` (`keycloak/`, `saude: /health/ready`, `env: {… secao: emissor}`). Confira os nomes reais
+  dos serviços no Railway no runbook.
+- `verificacao`: `task verificar` exige Postgres de pé; para publicar em stage, `task tipos && task test
+  && task hooks:test` e o e2e no CI — decida com o Gabriel.
+- Credencial: `RAILWAY_TOKEN_IAM_STAGE`. O `deny` tem `Bash(git push*)` inteiro: troque pelo conjunto do
+  README (force e `main`). O `origem.branch` de stage é `stage`.
+- O `env.yml` já marca `segredo: sim|nao` em tudo — o adaptador lê a forma de lista e os nomes-modelo.
+
+## Os testes que a documentação do Railway não confirma
+
+Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
+
+| # | Pergunta | fasthub_resultados | unifast_iam |
+|---|---|---|---|
+| 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | ? | ? |
+| 2 | O `conferir` bate com o painel? (o que acusou) | ? | ? |
+| 3 | Push no branch de stage dispara deploy sozinho? | ? | ? |
+| 4 | Implantar um SHA publicado (`serviceInstanceDeployV2`) funciona com token de projeto? | ? | ? |
+| 5 | Token de projeto escreve variável (`variableUpsert`)? | ? | ? |
+| 6 | Token de projeto reverte (`deploymentRollback`)? | ? | ? |
+| 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | ? | ? |
+
+## As implantações do piloto
+
+Uma linha por implantação em stage, lida do `.implantacao/registro.jsonl` de cada repositório.
+O aceite do 0004 é: 10 implantações feitas pelo agente, zero operação fora da autonomia, e o runbook
+reduzido ao provisionamento.
+
+| Data | Repo | SHA | Quem (agente/Gabriel) | Commit verde → stage saudável | Falha diagnosticada pelo log antes do Gabriel relatar? | Operação fora da autonomia |
+|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | — |

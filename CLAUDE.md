@@ -22,6 +22,7 @@ mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo mo
 | `docs/framework/` | A referência do framework como ele está hoje — comece pelo `README.md` dela |
 | `docs/desenho/` | As decisões de desenho do framework, numeradas. Decisão aceita não se edita; muda por decisão nova |
 | `docs/acompanhamento/` | Onde se mede se o desenho funciona nos casos reais (FastHub, LeadsHug) — só o observável |
+| `kit/` | O kit que nasce aqui — hoje `kit/implantacao/` (desenho 0004); instala nos repositórios por sessão lá, nunca por escrita daqui. `task kit:test` |
 | `TODO.md` | A fila deste repositório, em ordem |
 | `Taskfile.yml` · `scripts/` | `task rodada:capturar -- <repo> [M-NNNN]` lê ficha, git, inbox e transcrição do repo alvo (**só leitura**) e faz append em `docs/acompanhamento/rodadas.csv`; `task rodada:ver` resume o que há para debater; `task rodada:test` |
 | `~/repositories/gateway_unifast/GUIA-IMPLEMENTACAO.md` e `docs/guides/framework-e-loop-multi-repo.md` | A origem do framework e o loop multi-repo — leitura obrigatória antes de mexer no desenho |

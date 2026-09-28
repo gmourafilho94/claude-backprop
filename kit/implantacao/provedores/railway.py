@@ -1,0 +1,215 @@
+"""O provedor Railway, pela API GraphQL pública (desenho 0004).
+
+A trava real é a credencial: um token de PROJETO vale para um ambiente só, e `conferir_credencial`
+pergunta ao Railway a que ambiente ele pertence antes de qualquer outra chamada. Credencial de
+`leitura` (OAuth `project:viewer`) nunca manda mutação — o código recusa antes da rede.
+
+Os nomes das operações vêm de docs.railway.com (2026-09-28). O que a documentação não confirma
+está marcado `# NAO CONFIRMADO` e é o primeiro teste do piloto.
+"""
+
+import json
+import urllib.error
+import urllib.request
+
+URL = "https://backboard.railway.com/graphql/v2"
+
+
+class ErroProvedor(Exception):
+    pass
+
+
+class RecusaProvedor(Exception):
+    """O provedor recusa por política (credencial de outro ambiente, escrita não liberada)."""
+
+    def __init__(self, titulo, detalhes, como):
+        super().__init__(titulo)
+        self.titulo, self.detalhes, self.como = titulo, detalhes, como
+
+
+def _transporte_http(url, cabecalhos, corpo, timeout=30):
+    req = urllib.request.Request(url, data=corpo, headers=cabecalhos, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            espera = exc.headers.get("Retry-After", "?")
+            raise ErroProvedor(f"limite da API do Railway (429); tente de novo em {espera}s")
+        raise ErroProvedor(f"HTTP {exc.code} da API do Railway: {exc.read().decode('utf-8', 'replace')[:300]}")
+    except urllib.error.URLError as exc:
+        raise ErroProvedor(f"sem rede até a API do Railway: {exc.reason}")
+
+
+class Railway:
+    nome = "railway"
+
+    def __init__(self, ambiente: str, amb_cfg: dict, servicos_cfg: dict, token: str, tipo_credencial: str,
+                 transporte=None):
+        self.ambiente, self.amb, self.servicos_cfg = ambiente, amb_cfg, servicos_cfg or {}
+        self.token, self.tipo = token, tipo_credencial
+        self.ids = (amb_cfg or {}).get("railway") or {}
+        self.transporte = transporte or _transporte_http
+        self.escrita_liberada = False  # quem liga é o adaptador, depois da política
+        self._servicos = None
+
+    # ---------- transporte ----------
+    def _gql(self, consulta: str, variaveis=None, escrita=False):
+        if escrita and self.tipo != "projeto":
+            raise RecusaProvedor("credencial de leitura não escreve", [f"ambiente: {self.ambiente}"],
+                                 "Operar exige credencial `projeto` do ambiente; produção nunca opera (desenho 0004).")
+        if escrita and not self.escrita_liberada:
+            raise RecusaProvedor("escrita não liberada pela política", [f"ambiente: {self.ambiente}"],
+                                 "Toda escrita passa pelo adaptador: `task implantacao:<verbo> -- <ambiente>`.")
+        if self.tipo == "projeto":
+            cab = {"Project-Access-Token": self.token}
+        else:
+            cab = {"Authorization": f"Bearer {self.token}"}
+        cab["Content-Type"] = "application/json"
+        corpo = json.dumps({"query": consulta, "variables": variaveis or {}}).encode("utf-8")
+        resp = self.transporte(URL, cab, corpo)
+        if resp.get("errors"):
+            msgs = "; ".join(e.get("message", "?") for e in resp["errors"])
+            raise ErroProvedor(f"a API do Railway respondeu erro: {msgs}")
+        return resp.get("data") or {}
+
+    # ---------- a trava ----------
+    def conferir_credencial(self, exigir_ids=True) -> dict:
+        """Pergunta ao Railway a que ambiente a credencial pertence. Não bateu → recusa."""
+        if self.tipo == "projeto":
+            dado = self._gql("query { projectToken { projectId environmentId } }")["projectToken"]
+            real = {"projeto_id": dado.get("projectId"), "ambiente_id": dado.get("environmentId")}
+        else:
+            if not self.ids.get("ambiente_id"):
+                raise RecusaProvedor("credencial de leitura sem ambiente declarado", [],
+                                     "Declare `railway.projeto_id` e `railway.ambiente_id` do ambiente no artefato.")
+            dado = self._gql("query($id: String!) { environment(id: $id) { id name } }",
+                             {"id": self.ids["ambiente_id"]})["environment"]
+            real = {"projeto_id": self.ids.get("projeto_id"), "ambiente_id": dado.get("id")}
+        if not exigir_ids:
+            return real
+        faltam = [k for k in ("projeto_id", "ambiente_id") if not self.ids.get(k)]
+        if faltam:
+            raise RecusaProvedor("o artefato não diz a que ambiente do Railway este ambiente corresponde",
+                                 [f"faltam em ambientes.{self.ambiente}.railway: {', '.join(faltam)}"],
+                                 f"Rode `task implantacao:descobrir -- {self.ambiente}` e copie os ids para o artefato.")
+        divergem = [f"{k}: artefato {self.ids[k]} × credencial {real[k]}" for k in ("projeto_id", "ambiente_id")
+                    if self.ids[k] != real[k]]
+        if divergem:
+            raise RecusaProvedor(f"a credencial não é do ambiente `{self.ambiente}`", divergem,
+                                 "A credencial de cada ambiente é gerada no painel do Railway, naquele ambiente. "
+                                 "Troque a credencial — nunca o id no artefato para caber nela.")
+        return real
+
+    # ---------- leitura ----------
+    def _projeto(self) -> dict:
+        pid = self.ids.get("projeto_id") or self.conferir_credencial(exigir_ids=False)["projeto_id"]
+        consulta = """query($id: String!) { project(id: $id) { id name
+            services { edges { node { id name } } }
+            environments { edges { node { id name } } } } }"""
+        return self._gql(consulta, {"id": pid})["project"]
+
+    def descobrir(self) -> dict:
+        real = self.conferir_credencial(exigir_ids=False)
+        proj = self._projeto()
+        amb_nome = next((e["node"]["name"] for e in proj["environments"]["edges"]
+                         if e["node"]["id"] == real["ambiente_id"]), "?")
+        return {"projeto": proj["name"], "projeto_id": real["projeto_id"], "ambiente": amb_nome,
+                "ambiente_id": real["ambiente_id"],
+                "servicos": {e["node"]["name"]: e["node"]["id"] for e in proj["services"]["edges"]}}
+
+    def _servico_id(self, servico: str) -> str:
+        if self._servicos is None:
+            proj = self._projeto()
+            self._servicos = {e["node"]["name"]: e["node"]["id"] for e in proj["services"]["edges"]}
+        nome_real = ((self.servicos_cfg.get(servico) or {}).get("railway") or {}).get("nome", servico)
+        if nome_real not in self._servicos:
+            raise ErroProvedor(f"o serviço `{nome_real}` não existe no projeto (há: {', '.join(sorted(self._servicos))})")
+        return self._servicos[nome_real]
+
+    def _chaves(self, servico):
+        return {"projectId": self.ids["projeto_id"], "environmentId": self.ids["ambiente_id"],
+                "serviceId": self._servico_id(servico)}
+
+    def deploys(self, servico: str, n: int = 5) -> list:
+        consulta = """query($n: Int, $input: DeploymentListInput!) { deployments(first: $n, input: $input) {
+            edges { node { id status createdAt staticUrl canRollback meta } } } }"""
+        dados = self._gql(consulta, {"n": n, "input": self._chaves(servico)})
+        saida = []
+        for e in dados["deployments"]["edges"]:
+            no = e["node"]
+            meta = no.get("meta") or {}
+            saida.append({"id": no["id"], "status": no["status"], "criado": no.get("createdAt"),
+                          "url": no.get("staticUrl"), "pode_reverter": bool(no.get("canRollback")),
+                          "sha": meta.get("commitHash") if isinstance(meta, dict) else None})
+        return saida
+
+    def logs(self, servico: str, tipo: str = "deploy", n: int = 200) -> list:
+        ultimos = self.deploys(servico, 1)
+        if not ultimos:
+            return []
+        did = ultimos[0]["id"]
+        if tipo == "http":
+            consulta = """query($id: String!, $n: Int) { httpLogs(deploymentId: $id, limit: $n) {
+                timestamp method path httpStatus totalDuration } }"""  # NAO CONFIRMADO: campos do httpLogs
+            linhas = self._gql(consulta, {"id": did, "n": n})["httpLogs"]
+            return [f"{l.get('timestamp')} {l.get('method')} {l.get('path')} {l.get('httpStatus')} "
+                    f"{l.get('totalDuration')}ms" for l in linhas]
+        campo = "buildLogs" if tipo == "build" else "deploymentLogs"
+        consulta = f"""query($id: String!, $n: Int) {{ {campo}(deploymentId: $id, limit: $n) {{
+            timestamp severity message }} }}"""
+        linhas = self._gql(consulta, {"id": did, "n": n})[campo]
+        return [f"{l.get('timestamp')} {l.get('severity') or ''} {l.get('message')}" for l in linhas]
+
+    def variaveis(self, servico: str) -> set:
+        """Só os NOMES. O Railway devolve os valores; eles não saem desta função."""
+        consulta = """query($projectId: String!, $environmentId: String!, $serviceId: String) {
+            variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) }"""
+        mapa = self._gql(consulta, self._chaves(servico))["variables"] or {}
+        return set(mapa.keys())
+
+    def dominios(self, servico: str) -> list:
+        consulta = """query($projectId: String!, $environmentId: String!, $serviceId: String!) {
+            domains(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) {
+            serviceDomains { domain } customDomains { domain } } }"""
+        d = self._gql(consulta, self._chaves(servico))["domains"]
+        return [x["domain"] for x in (d.get("customDomains") or []) + (d.get("serviceDomains") or [])]
+
+    # ---------- escrita ----------
+    def implantar(self, servico: str, sha: str) -> str:
+        c = self._chaves(servico)
+        consulta = """mutation($serviceId: String!, $environmentId: String!, $commitSha: String!) {
+            serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId, commitSha: $commitSha) }"""
+        return self._gql(consulta, {"serviceId": c["serviceId"], "environmentId": c["environmentId"],
+                                    "commitSha": sha}, escrita=True)["serviceInstanceDeployV2"]
+
+    def reimplantar(self, servico: str):
+        c = self._chaves(servico)
+        consulta = """mutation($serviceId: String!, $environmentId: String!) {
+            serviceInstanceRedeploy(serviceId: $serviceId, environmentId: $environmentId) }"""
+        self._gql(consulta, {"serviceId": c["serviceId"], "environmentId": c["environmentId"]}, escrita=True)
+
+    def reiniciar(self, servico: str) -> str:
+        ultimos = self.deploys(servico, 1)
+        if not ultimos:
+            raise ErroProvedor("não há deploy para reiniciar")
+        self._gql("mutation($id: String!) { deploymentRestart(id: $id) }", {"id": ultimos[0]["id"]}, escrita=True)
+        return ultimos[0]["id"]
+
+    def reverter(self, servico: str, para: str = None) -> str:
+        """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual."""  # NAO CONFIRMADO com token de projeto
+        if para is None:
+            lista = self.deploys(servico, 10)
+            atual = next((i for i, d in enumerate(lista) if d["status"] == "SUCCESS"), None)
+            alvo = next((d for d in lista[(atual or 0) + 1:] if d["pode_reverter"]), None) if atual is not None else None
+            if alvo is None:
+                raise ErroProvedor("não há deploy anterior que o Railway aceite reverter (canRollback)")
+            para = alvo["id"]
+        self._gql("mutation($id: String!) { deploymentRollback(id: $id) }", {"id": para}, escrita=True)
+        return para
+
+    def definir(self, servico: str, nome: str, valor: str):
+        """Com skipDeploys: salvar variável não redeploya sozinho — quem implanta é o verbo."""  # NAO CONFIRMADO com token de projeto
+        c = self._chaves(servico)
+        consulta = """mutation($input: VariableUpsertInput!) { variableUpsert(input: $input) }"""
+        self._gql(consulta, {"input": {**c, "name": nome, "value": valor, "skipDeploys": True}}, escrita=True)

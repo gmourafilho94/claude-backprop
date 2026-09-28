@@ -1,0 +1,75 @@
+# kit/implantacao — a implantação declarada, com autonomia por ambiente
+
+O mecanismo do [desenho 0004](../../docs/desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md).
+É a primeira peça do kit que nasce **aqui** e não em `fast_hub_front/claude-framework/` (item 4 do
+`TODO.md`). Chega nos repositórios por instalação, com commit **lá** (regra 4).
+
+## O que tem
+
+| Arquivo | Vai para | O que é |
+|---|---|---|
+| `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
+| `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
+| `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 47 casos, sem rede e sem credencial |
+| `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
+| `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
+| `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |
+| `modelo/implantacao.yml` | `docs/artifacts/` | O artefato comentado |
+| `modelo/Taskfile.yml` | `.claude/implantacao/Taskfile.yml` | Os verbos como `task implantacao:<verbo>` |
+| `modelo/devops.md` | `.claude/agents/` | O agente dono da implantação |
+
+Rodar aqui: `task kit:test`.
+
+## Instalar num repositório
+
+Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita — só Write/Edit, nunca
+`sed -i`/heredoc), com a árvore limpa:
+
+1. **Copiar** os arquivos da tabela (menos `_hooklib.py`). O guard novo substitui o antigo: antes,
+   compare — se o repositório acrescentou algo ao guard dele, leve para o novo.
+2. **Taskfile** da raiz: `includes: { implantacao: ./.claude/implantacao/Taskfile.yml }`, e
+   `task implantacao:test` dentro do `hooks:test` (ou do portão de verificação).
+3. **`settings.json`**: `check-implantacao.py` no `PreToolUse` de `Write|Edit|MultiEdit` (depois do
+   escopo da mudança). No `deny`, troque um `Bash(git push*)` inteiro por `Bash(git push --force*)`,
+   `Bash(git push -f*)`, `Bash(git push origin main*)`, `Bash(git push origin HEAD:main*)`. No `allow`,
+   `Bash(git push origin *)`. O `autoMode` ganha uma frase: "stage é operado pelo `task implantacao:*`
+   dentro da autonomia do artefato; produção e a `main` são do humano".
+4. **`config.json`** dos hooks: `"push": {"protegidos": ["main"]}`. Sem isso o guard novo continua no
+   modo antigo (nenhum push) — de propósito.
+5. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env`, `stage` em
+   `operar` com a credencial de projeto, `producao` em `nenhuma`. **Nome da credencial por repositório**
+   (`RAILWAY_TOKEN_<REPO>_STAGE`): o arquivo em `~/.config/claude-implantacao/` é por nome.
+6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa.
+7. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido.
+8. **CI** (`.github/workflows/ci.yml`), se não houver: `on: push` em `stage` e `main` + `pull_request`,
+   com a verificação do repositório e `task hooks:test`. É pré-requisito do *Wait for CI* no Railway.
+9. `task hooks:test` e `task implantacao:test` verdes; commit
+   `feat(implantacao): a porta única do desenho 0004 — artefato, adaptador, guard por destino`.
+
+## O que é do dono do repositório (uma vez)
+
+- [ ] **Um projeto do Railway por produto.** O token de projeto vale para um ambiente de um projeto:
+      é isso que fecha o escopo. Dois produtos no mesmo projeto dividem o alcance do token de stage.
+- [ ] Gerar o **token de projeto do ambiente stage** no Railway (Project Settings → Tokens, escolhendo
+      o ambiente) e gravar em `~/.config/claude-implantacao/<NOME>` com `chmod 600`. Nunca na conversa.
+- [ ] **Selar** os segredos de stage no Railway (a API passa a não devolver o valor).
+- [ ] Depois do CI no ar: ligar **Wait for CI** nos serviços de stage.
+- [ ] Produção: fica `nenhuma` até existir uma credencial OAuth `project:viewer` (fase seguinte).
+
+## Primeiro uso — os testes que a documentação do Railway não confirma
+
+Em ordem, registrando cada resultado no acompanhamento (`docs/acompanhamento/implantacao-piloto.md`):
+
+1. `task implantacao:descobrir -- stage` → copie os ids para o artefato. (Confirma `projectToken`.)
+2. `task implantacao:status -- stage` e `conferir` → o estado de verdade; o que o `conferir` acusar é
+   o primeiro achado.
+3. `task implantacao:publicar -- stage` e, sem implantar, `status` depois de um minuto: apareceu deploy
+   novo sozinho? (Responde se o auto-deploy está ligado — a contradição dos runbooks.)
+4. `task implantacao:implantar -- stage` → `saude` → `fumaca`.
+5. `definir` de uma variável `segredo: não` com o **mesmo valor** que já tem em stage (o runbook diz
+   qual) → o token de projeto escreve variável?
+6. `reverter` e depois `implantar` de novo → o token de projeto reverte?
+
+Se um campo GraphQL marcado `# NAO CONFIRMADO` em `provedores/railway.py` falhar, a correção volta
+para **cá**, com caso na suíte — nunca só na cópia instalada.

@@ -34,3 +34,8 @@ tasks:
           echo "== $(date +%FT%T) $repo"
           python3 scripts/capturar_rodada.py "$repo" | tail -1
         done
+
+  kit:test:
+    desc: A suíte do kit que nasce aqui — hoje, a implantação do desenho 0004 (sem rede, sem credencial)
+    cmds:
+      - python3 -m unittest discover -s kit/implantacao/tests

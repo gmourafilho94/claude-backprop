@@ -4,6 +4,11 @@ O kit mora em `~/repositories/fast_hub_front/claude-framework/` até ser extraí
 [`TODO.md`](../../TODO.md)). Ele instala o **esqueleto**; o loop da mudança e as peças de domínio ainda se
 copiam de um repositório irmão. Este capítulo diz as duas coisas.
 
+> **Peça nova, que já nasce aqui (2026-09-28):** [`kit/implantacao/`](../../kit/implantacao/README.md) —
+> a implantação declarada do [desenho 0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md):
+> artefato `implantacao.yml`, a porta `task implantacao:*`, o guard com push julgado pelo destino e o
+> agente `devops`. Instala-se por sessão no repositório alvo, pelo README dela.
+
 ## O que tem no kit
 
 ```
