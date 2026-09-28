@@ -14,9 +14,10 @@ o que se protege é o **valor** do segredo — o agente gera e referencia, sem n
 | `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
 | `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
 | `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 80 casos, sem rede e sem credencial |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 85 casos, sem rede e sem credencial |
 | `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
 | `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
+| `hooks/_kit_compat.py` | `.claude/hooks/` | A ponte para a `_hooklib` do repositório: usa o que ela tem e completa o que falta — o guard nunca cai por biblioteca antiga |
 | `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |
 | `modelo/implantacao.yml` | `docs/artifacts/` | O artefato comentado |
 | `modelo/Taskfile.yml` | `.claude/implantacao/Taskfile.yml` | Os verbos como `task implantacao:<verbo>` |
@@ -27,33 +28,46 @@ Rodar aqui: `task kit:test`.
 ## Instalar num repositório
 
 Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita — só Write/Edit, nunca
-`sed -i`/heredoc), com a árvore limpa:
+`sed -i`/heredoc), com a **árvore limpa** (se não estiver, pare: duas mudanças não se misturam) e nenhuma
+ficha `em-execucao`:
 
-1. **Copiar** os arquivos da tabela (menos `_hooklib.py`). O guard novo substitui o antigo: antes,
-   compare — se o repositório acrescentou algo ao guard dele, leve para o novo.
-2. **Taskfile** da raiz: `includes: { implantacao: ./.claude/implantacao/Taskfile.yml }`, e
-   `task implantacao:test` dentro do `hooks:test` (ou do portão de verificação).
-3. **`settings.json`**: `check-implantacao.py` no `PreToolUse` de `Write|Edit|MultiEdit` (depois do
-   escopo da mudança). No `deny`, troque um `Bash(git push*)` inteiro por `Bash(git push --force*)`,
-   `Bash(git push -f*)`, `Bash(git push origin main*)`, `Bash(git push origin HEAD:main*)`. No `allow`,
-   `Bash(git push origin *)`. O `autoMode` ganha uma frase: "stage é operado pelo `task implantacao:*`
-   dentro da autonomia do artefato; produção e a `main` são do humano".
-4. **`config.json`** dos hooks: `"push": {"protegidos": ["main"]}`. Sem isso o guard novo continua no
-   modo antigo (nenhum push) — de propósito.
-5. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env` (banco com
-   `tipo: banco`), `stage` em **`observar`** com a credencial de projeto, `producao` em `nenhuma`. O stage
-   só sobe para `operar` depois do lock-in (primeiro uso, abaixo) — o `check-implantacao` recusa antes. **O nome da credencial segue o projeto e o
+1. **Copiar** `adaptador.py`, `artefato.py`, `provedores/`, `tests/` e o `modelo/Taskfile.yml` para
+   `.claude/implantacao/`; `hooks/check-implantacao.py`, `hooks/_kit_compat.py` e
+   `hooks/guard-dangerous-commands.py` para `.claude/hooks/`. **Não** copiar `_hooklib.py`: o repositório
+   tem a dele, e o `_kit_compat` completa o que faltar.
+2. **O guard antigo tem regras próprias?** Compare com o guard de base da frota
+   (`git -C ~/repositories/fasthub_resultados show 9a82aec^:.claude/hooks/guard-dangerous-commands.py`).
+   Toda regra que o repositório acrescentou no código (Mongo remoto, `prisma migrate`, `dropDatabase`,
+   `FLUSHALL`…) **migra para `config.json → comandos_bloqueados`**, com o `motivo` que ela tinha. É o que o
+   próprio cabeçalho do guard pede: o que é do projeto vive no config, não no hook.
+3. **`config.json`** dos hooks (crie se não existir, com `nome` e `dono`): `"push": {"protegidos": ["main"]}`
+   (aceita padrão: `"release/*"`). Sem isso o guard novo fica no modo antigo (nenhum push) — de propósito.
+4. **Critério de pronto do guard:** a suíte de hooks do repositório (`task hooks:test`) **continua verde**.
+   Só os casos de push mudam, e de propósito: push fora da `main` passa a ser permitido; ajuste esses casos
+   e acrescente um que prove que a `main` continua recusada.
+5. **Taskfile** da raiz: `includes: { implantacao: ./.claude/implantacao/Taskfile.yml }`, e
+   `task implantacao:test` dentro do `hooks:test`. Sem tarefa de verificação (`check`/`verificar`), crie
+   uma `check` (lint, tipos, unidade, `hooks:test`) — é ela que o `publicar` roda.
+6. **`settings.json`**: `check-implantacao.py` no `PreToolUse` de `Write|Edit|MultiEdit` (depois do escopo da
+   mudança). No `deny`, troque um `Bash(git push*)` inteiro por `Bash(git push --force*)`, `Bash(git push -f*)`,
+   `Bash(git push origin main*)`, `Bash(git push origin HEAD:main*)`. No `allow`, `Bash(git push origin *)`.
+   O `autoMode` ganha: "stage é operado pelo `task implantacao:*` dentro da autonomia do artefato; produção e a
+   `main` são do humano".
+7. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env` (banco com
+   `tipo: banco`), `stage` em **`observar`**, `producao` em `nenhuma`. **O nome da credencial segue o projeto e o
    ambiente do provedor, não o repositório** (`RAILWAY_TOKEN_<PROJETO>_<AMBIENTE>`, ex.:
-   `RAILWAY_TOKEN_UNIFAST_STAGE`): o token de projeto vale para um ambiente de um projeto, então todos os
-   repositórios no mesmo projeto usam o mesmo — quem separa um produto do outro é o lock-in (0005).
-6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa. Segredo
-   cujo valor é escolhido pelo produto (chave HMAC, segredo de sessão) leva também `gerado: sim` — só esse
-   o `gerar-segredo` gera.
-7. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido.
-8. **CI** (`.github/workflows/ci.yml`), se não houver: `on: push` em `stage` e `main` + `pull_request`,
-   com a verificação do repositório e `task hooks:test`. É pré-requisito do *Wait for CI* no Railway.
-9. `task hooks:test` e `task implantacao:test` verdes; commit
-   `feat(implantacao): a porta única do desenho 0004 — artefato, adaptador, guard por destino`.
+   `RAILWAY_TOKEN_UNIFAST_STAGE`): todos os repositórios do mesmo projeto usam o mesmo token — quem separa um
+   produto do outro é o lock-in (0005). O stage só sobe para `operar` depois do lock-in (primeiro uso, abaixo).
+8. **`env.yml`**: se não existir, crie a partir do `.env.example`. Toda variável que vai para o provedor com
+   `segredo: sim|não` **explícito** (sem marca, o `definir` recusa); segredo cujo valor é escolhido pelo produto
+   (chave HMAC, segredo de sessão) com `gerado: sim` só se o dono concordar. As marcas são propostas no commit
+   e aprovadas pelo dono.
+9. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido (se já existir, traga as regras e a
+   tabela de verbos do modelo, mantendo o que é do repositório).
+10. **CI** (`.github/workflows/ci.yml`): se não houver, crie; se houver, acrescente `stage` ao `on: push`. É
+    pré-requisito do *Wait for CI* no Railway.
+11. `task hooks:test` e `task implantacao:test` verdes; commit
+    `feat(implantacao): a porta única dos desenhos 0004–0006 — artefato, adaptador, guard por destino`.
 
 ## O que é do dono do repositório (uma vez)
 

@@ -430,7 +430,8 @@ class TestPolitica(Repo):
         rc, out, _ = self.rodar("conferir", "stage", "api")
         self.assertEqual(rc, 1)
         self.assertIn("✗ `FIREBASE_PRIVATE_KEY` é exigida neste ambiente", out)
-        self.assertIn("exige", open(os.path.join(self.raiz, "docs/artifacts/implantacao.yml"), encoding="utf-8").read())
+        with open(os.path.join(self.raiz, "docs/artifacts/implantacao.yml"), encoding="utf-8") as fh:
+            self.assertIn("exige", fh.read())
 
     def test_exige_mal_formado_e_invalido(self):
         dados = art.ler_yaml(ARTEFATO)
@@ -809,6 +810,55 @@ class TestCheckImplantacao(unittest.TestCase):
         self.assertEqual(self.write("autonomia: operar", os.path.join(self.raiz, "outro.yml"))[0], 0)
 
 
+class TestBibliotecaAntiga(unittest.TestCase):
+    """Os hooks do kit não podem cair com a _hooklib de um repositório mais antigo (o gateway não tem config())."""
+
+    def setUp(self):
+        import shutil
+        self.tmp = tempfile.TemporaryDirectory()
+        self.hooks = os.path.join(self.tmp.name, "hooks")
+        os.makedirs(self.hooks)
+        for nome in ("guard-dangerous-commands.py", "check-implantacao.py", "_kit_compat.py"):
+            shutil.copy(os.path.join(HOOKS, nome), self.hooks)
+        with open(os.path.join(self.hooks, "_hooklib.py"), "w", encoding="utf-8") as fh:
+            fh.write("import json, sys\n"
+                     "def read_input():\n    return json.load(sys.stdin)\n"
+                     "def block(t, f, h):\n    print('[antiga] BLOQUEADO', t, 'Como corrigir:', h, file=sys.stderr); sys.exit(2)\n")
+        artefato_dir = next(p for p in (os.path.join(HOOKS, ".."), os.path.join(HOOKS, "..", "implantacao"))
+                            if os.path.exists(os.path.join(p, "artefato.py")))
+        shutil.copy(os.path.join(artefato_dir, "artefato.py"), self.hooks)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def rodar(self, nome, payload, config=None):
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=self.tmp.name)
+        env.pop("CLAUDE_HOOKS_CONFIG", None)
+        if config is not None:
+            with open(os.path.join(self.hooks, "config.json"), "w", encoding="utf-8") as fh:
+                json.dump(config, fh)
+        r = subprocess.run([sys.executable, os.path.join(self.hooks, nome)], input=json.dumps(payload),
+                           capture_output=True, text=True, env=env)
+        return r.returncode, r.stderr
+
+    def test_guard_com_biblioteca_antiga_continua_bloqueando(self):
+        rc, err = self.rodar("guard-dangerous-commands.py", {"tool_name": "Bash", "tool_input": {"command": "git push origin main"}})
+        self.assertEqual(rc, 2, err)                      # sem config: modo antigo, nenhum push
+        self.assertIn("BLOQUEADO", err)
+        rc, _ = self.rodar("guard-dangerous-commands.py", {"tool_name": "Bash", "tool_input": {"command": "git push origin feat"}},
+                           config={"push": {"protegidos": ["main"]}})
+        self.assertEqual(rc, 0)                           # o config.json ao lado é lido mesmo sem config() na lib
+        rc, _ = self.rodar("guard-dangerous-commands.py", {"tool_name": "Bash", "tool_input": {"command": "git status"}})
+        self.assertEqual(rc, 0)
+
+    def test_check_implantacao_com_biblioteca_antiga(self):
+        alvo = os.path.join(self.tmp.name, "docs", "artifacts", "implantacao.yml")
+        rc, err = self.rodar("check-implantacao.py", {"tool_name": "Write", "tool_input": {
+            "file_path": alvo, "content": ARTEFATO.replace("autonomia: observar\n    credencial: { variavel: TOKEN_LEITURA",
+                                                          "autonomia: operar\n    credencial: { variavel: TOKEN_LEITURA")}})
+        self.assertEqual(rc, 2, err)
+
+
 class TestGuard(unittest.TestCase):
     LIBERADO = {"nome": "teste", "push": {"protegidos": ["main"]}}
     LEGADO = {"nome": "teste"}
@@ -849,6 +899,25 @@ class TestGuard(unittest.TestCase):
     def test_push_embutido_nao_pode_ser_julgado(self):
         self.assertEqual(self.rc('bash -c "git push origin stage"'), 2)
         self.assertEqual(self.rc('sh -c "git push origin main"; git push origin stage'), 2)
+
+    def test_mensagem_de_commit_nao_e_push(self):
+        for c in ('git commit -m "o guard julga git push origin main pelo destino"',
+                  "git add . && git commit -qm 'nada de git push --force' && git push origin stage",
+                  "git commit -q -F - <<'EOF'\nfeat: agora o git push origin main e recusado\n\nCorpo.\nEOF"):
+            self.assertEqual(self.rc(c), 0, c)
+
+    def test_texto_que_executa_continua_julgado(self):
+        for c in ("bash <<'EOF'\ngit push origin main\nEOF",
+                  'bash -c "git push origin main"',
+                  "git commit -m 'x' && git push origin main",
+                  'git commit -m "$(git push origin main)"',
+                  'git commit -m "`git push origin main`"'):
+            self.assertEqual(self.rc(c), 2, c)
+
+    def test_protegido_por_padrao(self):
+        cfg = {"nome": "t", "push": {"protegidos": ["main", "release/*"]}}
+        self.assertEqual(self.rc("git push origin release/2026-10", cfg), 2)
+        self.assertEqual(self.rc("git push origin feat/release", cfg), 0)
 
     def test_a_main_nao_chega_por_outra_porta(self):
         self.assertEqual(self.rc("gh pr merge 12 --squash"), 2)

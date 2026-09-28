@@ -266,7 +266,11 @@ pode quebrar — o mesmo formato dos outros repos.
   `RAILWAY_TOKEN_UNIFAST_STAGE` para o projeto inteiro; o Firebase sai de vez (sessão de produto de lá)
 - **Falta aqui:** o coletor (`task rodada:capturar`) ler o `.implantacao/registro.jsonl` de cada repositório,
   como o 0004 promete — hoje as implantações do aceite são contadas à mão
-- **Depois:** levar o kit a cada repositório da frota que implanta, quando o Gabriel sinalizar
+- **A frota (sinalizada em 2026-09-28, sem o databricks):** plano, notas e prompts em
+  `docs/acompanhamento/implantacao-frota.md` — onda 1 (fast_hub_front, LeadsHug, caderno), 1b (IAM, quando
+  a árvore limpar), 2 (gateway em `observar` até decidir o stage; jira sem serviço ainda). O kit ganhou o
+  `_kit_compat` (guard não cai com `_hooklib` antiga), a regra "o que é do projeto migra para o config", e o
+  guard deixou de confundir mensagem de commit com push
 - **Depende de:** o IAM ter a árvore limpa e o lock-in dele (mesmo projeto do Railway)
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel

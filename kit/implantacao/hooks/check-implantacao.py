@@ -19,7 +19,7 @@ for candidato in (os.path.join(AQUI, "..", "implantacao"), os.path.join(AQUI, ".
         sys.path.insert(0, os.path.abspath(candidato))
         break
 
-from _hooklib import block, config, is_write_tool, read_input, rel_path, target_file  # noqa: E402
+from _kit_compat import block, config, is_write_tool, read_input, rel_path, target_file  # noqa: E402
 import artefato as art  # noqa: E402
 
 

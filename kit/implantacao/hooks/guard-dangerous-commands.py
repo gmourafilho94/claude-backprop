@@ -7,7 +7,8 @@ no terminal dele.
 O push:
   - SEM `push.protegidos` no config.json -> modo antigo: nenhum push. Instalar este guard nunca
     afrouxa um repositorio sem querer.
-  - COM `"push": {"protegidos": ["main"]}` -> push livre para qualquer outro branch, dito por extenso
+  - COM `"push": {"protegidos": ["main", "release/*"]}` (nome ou padrão) -> push livre para qualquer
+    outro branch, dito por extenso
     (`git push origin <branch>` ou `HEAD:<branch>`). Recusa: destino protegido, force (-f, --force*,
     `+ref`), `--all`/`--mirror`/`--tags`/`--prune`, apagar branch (`-d`, `:ref`), destino implicito
     (`git push`, `git push origin`, `HEAD`), destino nao literal (`$VAR`), e push embutido em string
@@ -18,13 +19,14 @@ estao na lista base.
 O que e irreversivel NO SEU projeto entra em `config.json` -> `comandos_bloqueados`.
 """
 
+import fnmatch
 import os
 import re
 import shlex
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _hooklib import block, config, read_input, tool_name  # noqa: E402
+from _kit_compat import block, config, read_input, tool_name  # noqa: E402  (a _hooklib do repo, com o que faltar)
 
 # Opcoes GLOBAIS do git, que vem ANTES do subcomando. Sem isto, `git -C /caminho push` escapa de
 # `\bgit\s+push\b` — o subcomando deixa de ser adjacente ao `git`. Regressao real, achada em
@@ -156,7 +158,7 @@ def problemas_do_push(args: list, protegidos: set) -> list:
             destino = destino[len("refs/heads/"):]
         if destino in ("HEAD", "@", ""):
             achados.append(f"destino implicito: `{ref}` — diga o branch")
-        elif destino in protegidos:
+        elif any(fnmatch.fnmatchcase(destino, p) for p in protegidos):
             achados.append(f"`{destino}` e protegido — chega nela o humano, nao o loop")
     return achados
 
@@ -177,7 +179,42 @@ def cli_do_railway(toks: list) -> bool:
     return alvo == "railway" or alvo == "@railway/cli" or alvo.startswith("@railway/cli@")
 
 
+MENSAGEM_DE_COMMIT = re.compile(
+    r"""(\bgit\b[^\n;&|]*\bcommit\b[^\n;&|]*?(?:-[a-zA-Z]*m|--message)(?:\s+|=))("(?:[^"\\]|\\.)*"|'[^']*')""")
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+
+
+def sem_mensagens_de_commit(comando: str) -> str:
+    """Tira do comando o TEXTO de mensagem de commit — é dado, não comando.
+
+    `git commit -m "… git push …"` e o corpo de heredoc lido por `git commit -F -` não são push.
+    Heredoc lido por outro programa (`bash <<EOF`, `python3 - <<EOF`) fica: aquele texto executa.
+    (A ideia vem do guard do lucida-monorepo, que tira strings antes de julgar.)
+    """
+    def trocar(m):
+        texto = m.group(2)
+        if texto.startswith('"') and ("$(" in texto or "`" in texto):
+            return m.group(0)  # entre aspas duplas, $( ) e crase EXECUTAM — continua sendo julgado
+        return m.group(1) + '""'
+    comando = MENSAGEM_DE_COMMIT.sub(trocar, comando)
+    linhas, saida, i = comando.split("\n"), [], 0
+    while i < len(linhas):
+        linha = linhas[i]
+        saida.append(linha)
+        h = HEREDOC.search(linha)
+        if h and re.search(r"\bgit\b.*\bcommit\b.*-F\s*-", linha):
+            fim = h.group(2)
+            i += 1
+            while i < len(linhas) and linhas[i].strip() != fim:
+                i += 1  # o corpo da mensagem sai
+            if i < len(linhas):
+                saida.append(linhas[i])
+        i += 1
+    return "\n".join(saida)
+
+
 def analisar(comando: str) -> list:
+    comando = sem_mensagens_de_commit(comando)
     achados = [m for padrao, m in regras() if padrao.search(comando)]
     partes = [(seg, tokens(seg)) for seg in segmentos(comando)]
 
