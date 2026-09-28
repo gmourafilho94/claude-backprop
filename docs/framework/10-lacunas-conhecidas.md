@@ -104,6 +104,13 @@ Só pega atribuição `NOME = "valor"`. O `configs.py` do `unifast_databricks` t
 As regras não se somam. No `unifast_iam`, uma quarta regra ficou morta para três pastas, e o `process_env`
 teve de ser repetido em cada regra para contornar. Ordene as regras do mais específico ao mais geral.
 
+## Implantação: seguro por acaso, cego por desenho
+
+Nenhum repositório implanta por CI, e o agente não vê o provedor: escreve o runbook e o Gabriel executa.
+Nos três repositórios de código do FastHub (gateway, painel, processador) não há padrão `railway` nem no
+guard nem no `deny` — hoje é seguro só porque o CLI não está instalado. O gateway, o Resultados, o IAM,
+o jira e o databricks não têm CI. Proposta em [0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md).
+
 ## Lacunas do próprio kit
 
 - Não há manifesto nem versão (`.claude/framework.json`): não dá para saber que versão um repositório tem.
