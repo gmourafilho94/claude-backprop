@@ -1,8 +1,12 @@
 """O provedor Railway, pela API GraphQL pública (desenho 0004).
 
-A trava real é a credencial: um token de PROJETO vale para um ambiente só, e `conferir_credencial`
-pergunta ao Railway a que ambiente ele pertence antes de qualquer outra chamada. Credencial de
-`leitura` (OAuth `project:viewer`) nunca manda mutação — o código recusa antes da rede.
+A trava tem duas metades (desenho 0005, que revisa o 0004):
+  - a CREDENCIAL fixa projeto e ambiente: um token de projeto vale para um ambiente só, e
+    `conferir_credencial` pergunta ao Railway de qual antes de qualquer outra chamada;
+  - o LOCK-IN fixa os serviços: num projeto compartilhado o token enxerga todos, e este provedor só
+    resolve serviço pelo `servico_id` que o dono fixou no artefato — nunca pelo nome.
+Nenhuma mutação recebe id que não seja do lock-in (serviço) ou de uma listagem feita com ele (deploy).
+Credencial de `leitura` (OAuth `project:viewer`) nunca manda mutação — o código recusa antes da rede.
 
 Os nomes das operações vêm de docs.railway.com (2026-09-28). O que a documentação não confirma
 está marcado `# NAO CONFIRMADO` e é o primeiro teste do piloto.
@@ -125,16 +129,32 @@ class Railway:
                          if e["node"]["id"] == real["ambiente_id"]), "?")
         return {"projeto": proj["name"], "projeto_id": real["projeto_id"], "ambiente": amb_nome,
                 "ambiente_id": real["ambiente_id"],
-                "servicos": {e["node"]["name"]: e["node"]["id"] for e in proj["services"]["edges"]}}
+                "servicos": {e["node"]["id"]: e["node"]["name"] for e in proj["services"]["edges"]}}
 
-    def _servico_id(self, servico: str) -> str:
+    def _mapa_do_projeto(self) -> dict:
+        """id → nome de todo serviço do projeto (o que a credencial enxerga)."""
         if self._servicos is None:
             proj = self._projeto()
-            self._servicos = {e["node"]["name"]: e["node"]["id"] for e in proj["services"]["edges"]}
-        nome_real = ((self.servicos_cfg.get(servico) or {}).get("railway") or {}).get("nome", servico)
-        if nome_real not in self._servicos:
-            raise ErroProvedor(f"o serviço `{nome_real}` não existe no projeto (há: {', '.join(sorted(self._servicos))})")
-        return self._servicos[nome_real]
+            self._servicos = {e["node"]["id"]: e["node"]["name"] for e in proj["services"]["edges"]}
+        return self._servicos
+
+    def _servico_id(self, servico: str) -> str:
+        """Só pelo lock-in. Sem id fixado, id que sumiu ou nome que mudou → recusa, nunca palpite."""
+        fixado = (self.servicos_cfg.get(servico) or {}).get("railway") or {}
+        sid, nome = fixado.get("servico_id"), fixado.get("nome")
+        if not sid:
+            raise RecusaProvedor(f"o serviço `{servico}` não tem lock-in", [f"servicos.{servico}.railway.servico_id ausente"],
+                                 f"Rode `task implantacao:descobrir -- {self.ambiente}` e peça ao dono do repositório que "
+                                 "fixe o id: só ele decide que serviço do projeto é deste repositório (desenho 0005).")
+        mapa = self._mapa_do_projeto()
+        if sid not in mapa:
+            raise RecusaProvedor(f"o serviço fixado `{servico}` não existe mais no projeto", [f"servico_id: {sid}"],
+                                 "Rode o `descobrir` e refaça o lock-in com o dono do repositório.")
+        if nome and mapa[sid] != nome:
+            raise RecusaProvedor(f"o serviço fixado `{servico}` mudou de nome no Railway",
+                                 [f"fixado: {nome} · no Railway: {mapa[sid]}"],
+                                 "Confirme com o dono que é o mesmo serviço e atualize `railway.nome` no artefato.")
+        return sid
 
     def _chaves(self, servico):
         return {"projectId": self.ids["projeto_id"], "environmentId": self.ids["ambiente_id"],
@@ -206,9 +226,18 @@ class Railway:
         return ultimos[0]["id"]
 
     def reverter(self, servico: str, para: str = None) -> str:
-        """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual."""  # NAO CONFIRMADO com token de projeto
-        if para is None:
-            lista = self.deploys(servico, 10)
+        """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual.  # NAO CONFIRMADO com token de projeto
+
+        `para` só vale se estiver na listagem DESTE serviço: num projeto compartilhado, um id de deploy
+        de outro produto reverteria o outro produto (achado do piloto, 2026-09-28).
+        """
+        lista = self.deploys(servico, 20)
+        if para is not None:
+            if para not in {d["id"] for d in lista}:
+                raise RecusaProvedor("o deploy pedido não é deste serviço", [f"--para {para}", f"serviço: {servico}"],
+                                     "Reverter só para um deploy que `task implantacao:status` lista para este serviço. "
+                                     "Nenhuma mutação recebe id de fora do lock-in (desenho 0005).")
+        else:
             atual = next((i for i, d in enumerate(lista) if d["status"] == "SUCCESS"), None)
             alvo = next((d for d in lista[(atual or 0) + 1:] if d["pode_reverter"]), None) if atual is not None else None
             if alvo is None:

@@ -21,6 +21,7 @@ NIVEIS = ["nenhuma", "observar", "operar", "provisionar"]
 TIPOS = ["local", "efemero", "stage", "producao"]
 PROVEDORES = ["railway", "manual", "nenhum", "a-definir"]
 CREDENCIAIS = ["projeto", "leitura"]
+TIPOS_SERVICO = ["aplicacao", "banco"]  # banco pertence ao repositório, mas só se observa (desenho 0005)
 NOME_VARIAVEL = re.compile(r"^[A-Z][A-Z0-9_]*$")
 NOME_OU_MODELO = re.compile(r"^[A-Z][A-Z0-9_]*(?:<[A-Z0-9_]+>[A-Z0-9_]*)*$")
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
@@ -41,13 +42,13 @@ def ler_yaml(texto: str):
         raise ArtefatoInvalido([f"YAML inválido: {exc}"])
 
 
-def carregar(raiz: str, caminho: str = CAMINHO) -> dict:
+def carregar(raiz: str, caminho: str = CAMINHO, exigir_lock_in: bool = True) -> dict:
     alvo = os.path.join(raiz, caminho)
     if not os.path.exists(alvo):
         raise ArtefatoInvalido([f"{caminho} não existe — a implantação deste repositório não foi declarada"])
     with open(alvo, encoding="utf-8") as fh:
         dados = ler_yaml(fh.read())
-    problemas = validar(dados)
+    problemas = validar(dados, exigir_lock_in)
     if problemas:
         raise ArtefatoInvalido(problemas)
     return dados
@@ -57,8 +58,15 @@ def nivel(nome: str) -> int:
     return NIVEIS.index(nome)
 
 
-def validar(dados) -> list:
-    """Os problemas do artefato, em frases. Lista vazia = válido."""
+def tipo_do_servico(cfg) -> str:
+    return (cfg or {}).get("tipo", "aplicacao") if isinstance(cfg, dict) else "aplicacao"
+
+
+def validar(dados, exigir_lock_in: bool = True) -> list:
+    """Os problemas do artefato, em frases. Lista vazia = válido.
+
+    `exigir_lock_in=False` só para o `descobrir`: é ele que mostra os ids que o lock-in fixa.
+    """
     if not isinstance(dados, dict):
         return ["o artefato não é um mapa YAML"]
     p = []
@@ -69,6 +77,12 @@ def validar(dados) -> list:
     servicos = dados.get("servicos") or {}
     if provedor not in ("nenhum", "a-definir") and not isinstance(servicos, dict):
         p.append("`servicos` precisa ser um mapa nome → configuração")
+        servicos = {}
+    for chave, cfg in servicos.items():
+        if not isinstance(cfg, dict):
+            p.append(f"serviço `{chave}` não é um mapa")
+        elif tipo_do_servico(cfg) not in TIPOS_SERVICO:
+            p.append(f"serviço `{chave}`: tipo `{cfg.get('tipo')}` desconhecido — use um de {TIPOS_SERVICO}")
 
     ambientes = dados.get("ambientes") or {}
     if not isinstance(ambientes, dict):
@@ -107,6 +121,15 @@ def validar(dados) -> list:
             origem = amb.get("origem") or {}
             if not isinstance(origem, dict) or not isinstance(origem.get("branch"), str):
                 p.append(f"ambiente `{nome}`: `operar` exige `origem.branch` (o branch que o provedor constrói)")
+
+    opera = any(isinstance(a, dict) and a.get("autonomia") in NIVEIS and nivel(a["autonomia"]) >= nivel("operar")
+                for a in ambientes.values())
+    if exigir_lock_in and provedor == "railway" and opera:
+        for chave, cfg in servicos.items():
+            sid = ((cfg or {}).get("railway") or {}).get("servico_id") if isinstance(cfg, dict) else None
+            if not isinstance(sid, str) or not UUID.fullmatch(sid):
+                p.append(f"serviço `{chave}`: com `operar`, o lock-in é obrigatório — `railway.servico_id` com o id "
+                         "que o `descobrir` mostra, fixado pelo dono do repositório (desenho 0005)")
 
     p.extend(_valores_com_forma_de_token(dados))
     return p

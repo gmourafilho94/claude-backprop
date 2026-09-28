@@ -205,7 +205,11 @@ pode quebrar — o mesmo formato dos outros repos.
   conferidos também num layout instalado. Plano e prompts em `docs/acompanhamento/implantacao-piloto.md`
 - **Decisões:** push livre exceto `main`; efêmeros na fase 2; produção só leitura (`nenhuma` até a
   credencial OAuth `project:viewer`); pilotos fasthub_resultados e unifast_iam em paralelo
-- **Depende de:** o IAM ter a árvore limpa (outra sessão trabalhando lá em 2026-09-28)
+- **Piloto (2026-09-28):** fasthub_resultados instalado (`9a82aec`) e com o User-Agent (`b58de88`); o
+  `descobrir` passou e mostrou o projeto **compartilhado** (`Unifast Products`, 22 serviços). Desenho
+  `0005` (lock-in de serviços por id, banco só observa, `reverter --para` só da listagem do serviço) no
+  kit; falta a cópia no Resultados, o lock-in dos três serviços, e só então `operar`
+- **Depende de:** o IAM ter a árvore limpa e o lock-in dele (mesmo projeto do Railway)
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
   leu o log. Nos três repositórios de código do FastHub não há padrão `railway` nem no guard nem no deny

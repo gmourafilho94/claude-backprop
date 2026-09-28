@@ -8,7 +8,8 @@ Antes de qualquer chamada ao provedor, a política:
   1. `docs/artifacts/implantacao.yml` é válido e declara o ambiente;
   2. o verbo cabe na `autonomia` do ambiente (produção: no máximo `observar`);
   3. operar exige credencial `projeto`; a de `leitura` nunca escreve;
-  4. o provedor confirma que a credencial é DAQUELE ambiente (Railway: `projectToken`).
+  4. o provedor confirma que a credencial é DAQUELE ambiente (Railway: `projectToken`);
+  5. serviço só pelo lock-in (`servico_id` fixado pelo dono); banco só se observa (desenho 0005).
 Toda chamada — permitida, recusada ou com erro — vai para `.implantacao/registro.jsonl`, fora do git.
 
 Saída: 0 ok · 1 erro do provedor ou verificação vermelha · 2 recusado pela política · 3 passo manual.
@@ -168,7 +169,7 @@ class Adaptador:
             raise Recusa(f"verbo `{verbo}` desconhecido", [f"verbos: {', '.join(VERBOS)}"],
                          "task implantacao:<verbo> -- <ambiente> [servico]")
 
-        dados = art.carregar(self.raiz)
+        dados = art.carregar(self.raiz, exigir_lock_in=verbo != "descobrir")
         provedor = dados.get("provedor")
         if provedor == "a-definir":
             raise Recusa("onde este produto implanta ainda não foi decidido", [f"{art.CAMINHO}: provedor: a-definir"],
@@ -196,6 +197,12 @@ class Adaptador:
             raise Recusa(f"o serviço `{servico}` não está declarado", [f"declarados: {', '.join(servicos_cfg)}"],
                          f"Declare em `servicos:` de {art.CAMINHO}.")
         alvos = [servico] if servico else list(servicos_cfg)
+        if art.nivel(exigido) >= art.nivel("operar"):
+            if servico and art.tipo_do_servico(servicos_cfg[servico]) == "banco":
+                raise Recusa(f"`{servico}` é banco: só se observa", [f"verbo: {verbo}"],
+                             "Reimplantar, reiniciar, reverter ou mudar variável de banco não é verbo do agente "
+                             "(desenho 0005). Se for preciso, é o dono do repositório, no painel.")
+            alvos = [s for s in alvos if art.tipo_do_servico(servicos_cfg[s]) != "banco"]
 
         if verbo == "publicar":
             return self._publicar(dados, args.ambiente, amb)
@@ -265,8 +272,25 @@ class Adaptador:
     # ---------- verbos que leem ----------
     def _v_descobrir(self, args, prov, dados, amb, alvos, servico):
         d = prov.descobrir()
-        self.p(f"# o Railway chama este ambiente de `{d['ambiente']}`; serviços no projeto `{d['projeto']}`: "
-               f"{', '.join(sorted(d['servicos']))}")
+        projeto = d["servicos"]  # id → nome: tudo o que a credencial enxerga
+        fixados = {((cfg or {}).get("railway") or {}).get("servico_id"): (chave, ((cfg or {}).get("railway") or {}).get("nome"))
+                   for chave, cfg in (dados.get("servicos") or {}).items() if isinstance(cfg, dict)}
+        fixados.pop(None, None)
+        self.p(f"# a credencial é do ambiente `{d['ambiente']}` do projeto `{d['projeto']}`, que tem {len(projeto)} serviço(s):")
+        for sid, nome in sorted(projeto.items(), key=lambda x: x[1].lower()):
+            if sid in fixados:
+                chave, nome_fixado = fixados[sid]
+                aviso = f"  ✗ fixado como `{nome_fixado}`, mudou de nome" if nome_fixado and nome_fixado != nome else ""
+                self.p(f"  ✓ {nome:32} {sid}  lock-in: `{chave}`{aviso}")
+            else:
+                self.p(f"  · {nome:32} {sid}")
+        for sid, (chave, nome_fixado) in fixados.items():
+            if sid not in projeto:
+                self.p(f"  ✗ `{chave}` está fixado em {sid} ({nome_fixado or '?'}), que não existe mais no projeto")
+        if not fixados:
+            self.p("# LOCK-IN: o dono do repositório escolhe quais destes serviços são deste repositório; cada um vai")
+            self.p("#          em servicos.<chave>.railway: { nome: <nome acima>, servico_id: <id acima> }")
+            self.p("#          (banco com `tipo: banco`: só se observa). Só depois o stage sobe para `operar`.")
         self.p(f"# cole em ambientes.{args.ambiente} de {art.CAMINHO}:")
         self.p("railway:")
         self.p(f"  projeto_id: {d['projeto_id']}")
@@ -314,10 +338,12 @@ class Adaptador:
 
     def _v_variaveis(self, args, prov, dados, amb, alvos, servico):
         for s in alvos:
-            seg = art.Segredos(self.raiz, dados["servicos"].get(s))
+            cfg = dados["servicos"].get(s)
+            seg = art.Segredos(self.raiz, cfg)
+            banco = art.tipo_do_servico(cfg) == "banco"
             self.p(f"{s} — nomes apenas; valor nunca sai do adaptador")
             for nome in sorted(prov.variaveis(s)):
-                origem = "do Railway" if nome.startswith("RAILWAY_") else (
+                origem = "do Railway" if nome.startswith("RAILWAY_") else "do banco" if banco else (
                     "declarada" if seg.declarada(nome) else "NÃO declarada no env.yml")
                 self.p(f"  {nome:40} segredo: {seg.classe(nome):3}  {origem}")
         return 0

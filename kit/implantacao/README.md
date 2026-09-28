@@ -1,6 +1,8 @@
 # kit/implantacao — a implantação declarada, com autonomia por ambiente
 
-O mecanismo do [desenho 0004](../../docs/desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md).
+O mecanismo do [desenho 0004](../../docs/desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md),
+com a revisão do [0005](../../docs/desenho/0005-lock-in-de-servicos-no-projeto-compartilhado.md): a
+credencial fixa o ambiente, o **lock-in** fixa os serviços.
 É a primeira peça do kit que nasce **aqui** e não em `fast_hub_front/claude-framework/` (item 4 do
 `TODO.md`). Chega nos repositórios por instalação, com commit **lá** (regra 4).
 
@@ -11,7 +13,7 @@ O mecanismo do [desenho 0004](../../docs/desenho/0004-implantacao-declarada-com-
 | `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
 | `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
 | `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 47 casos, sem rede e sem credencial |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 58 casos, sem rede e sem credencial |
 | `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
 | `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
 | `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |
@@ -37,8 +39,9 @@ Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita �
    dentro da autonomia do artefato; produção e a `main` são do humano".
 4. **`config.json`** dos hooks: `"push": {"protegidos": ["main"]}`. Sem isso o guard novo continua no
    modo antigo (nenhum push) — de propósito.
-5. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env`, `stage` em
-   `operar` com a credencial de projeto, `producao` em `nenhuma`. **Nome da credencial por repositório**
+5. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env` (banco com
+   `tipo: banco`), `stage` em **`observar`** com a credencial de projeto, `producao` em `nenhuma`. O stage
+   só sobe para `operar` depois do lock-in (primeiro uso, abaixo) — o `check-implantacao` recusa antes. **Nome da credencial por repositório**
    (`RAILWAY_TOKEN_<REPO>_STAGE`): o arquivo em `~/.config/claude-implantacao/` é por nome.
 6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa.
 7. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido.
@@ -49,8 +52,9 @@ Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita �
 
 ## O que é do dono do repositório (uma vez)
 
-- [ ] **Um projeto do Railway por produto.** O token de projeto vale para um ambiente de um projeto:
-      é isso que fecha o escopo. Dois produtos no mesmo projeto dividem o alcance do token de stage.
+- [ ] **O lock-in**, no primeiro `descobrir`: escolher quais serviços do projeto são deste repositório
+      (o token de projeto enxerga o projeto inteiro — no `Unifast Products`, 22 serviços). É decisão sua,
+      como a autonomia (desenho 0005).
 - [ ] Gerar o **token de projeto do ambiente stage** no Railway (Project Settings → Tokens, escolhendo
       o ambiente) e gravar em `~/.config/claude-implantacao/<NOME>` com `chmod 600`. Nunca na conversa.
 - [ ] **Selar** os segredos de stage no Railway (a API passa a não devolver o valor).
@@ -61,7 +65,9 @@ Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita �
 
 Em ordem, registrando cada resultado no acompanhamento (`docs/acompanhamento/implantacao-piloto.md`):
 
-1. `task implantacao:descobrir -- stage` → copie os ids para o artefato. (Confirma `projectToken`.)
+1. `task implantacao:descobrir -- stage` → copie `projeto_id`/`ambiente_id` para o artefato. O dono
+   escolhe os serviços do repositório na lista, e cada um recebe `railway: { nome, servico_id }`. Só
+   então o stage sobe para `operar`. Rode o `descobrir` de novo: os fixados aparecem com ✓.
 2. `task implantacao:status -- stage` e `conferir` → o estado de verdade; o que o `conferir` acusar é
    o primeiro achado.
 3. `task implantacao:publicar -- stage` e, sem implantar, `status` depois de um minuto: apareceu deploy

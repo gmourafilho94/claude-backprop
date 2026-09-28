@@ -2,8 +2,12 @@
 # Mudou provedor, serviço, ambiente ou autonomia? É decisão do dono do repositório, e este arquivo
 # acompanha no mesmo commit. O hook `check-implantacao.py` recusa a escrita que o deixa fora da regra.
 #
-# A trava real é a CREDENCIAL, não este arquivo: o token de projeto do Railway vale para um ambiente
-# só, e o adaptador pergunta ao Railway de qual ambiente ele é antes de qualquer chamada.
+# A trava tem duas metades (desenho 0005): a CREDENCIAL fixa projeto e ambiente (o token de projeto
+# do Railway vale para um ambiente só) e o LOCK-IN fixa os serviços (num projeto compartilhado o token
+# enxerga todos; o adaptador só age sobre os `servico_id` abaixo).
+#
+# A ordem, no primeiro uso: stage em `observar` → `task implantacao:descobrir -- stage` → o dono do
+# repositório escolhe os serviços e fixa nome + id → só então o stage sobe para `operar`.
 
 versao: 1
 provedor: railway          # railway | manual | nenhum | a-definir  (a-definir: o devops PERGUNTA antes de escrever deploy)
@@ -14,18 +18,21 @@ servicos:
   api:
     raiz: apps/api
     saude: /health                           # GET; 2xx/3xx é saudável
-    railway: { nome: api }                   # o nome do serviço no projeto do Railway
     env: { arquivo: docs/artifacts/env.yml, secao: variaveis }   # de onde vem "é segredo?"
+    # railway: { nome: <nome no Railway>, servico_id: <id que o descobrir mostra> }   ← o lock-in
   web:
     raiz: apps/web
     saude: /
-    railway: { nome: web }
+    # railway: { nome: ..., servico_id: ... }
+  banco:
+    tipo: banco                              # pertence ao repositório, mas só se observa: status, logs
+    # railway: { nome: ..., servico_id: ... }
 
 ambientes:
   stage:
     tipo: stage                              # local | efemero | stage | producao
     origem: { branch: stage }                # o branch que o provedor constrói
-    autonomia: operar                        # nenhuma | observar | operar  (provisionar: fase 2)
+    autonomia: observar                      # nenhuma | observar | operar — `operar` só depois do lock-in
     credencial: { variavel: RAILWAY_TOKEN_STAGE, tipo: projeto }   # o NOME; o valor fica em ~/.config/claude-implantacao/
     railway: { projeto_id: <task implantacao:descobrir -- stage>, ambiente_id: <idem> }
     urls: { api: https://api-stage.exemplo.up.railway.app, web: https://web-stage.exemplo.up.railway.app }

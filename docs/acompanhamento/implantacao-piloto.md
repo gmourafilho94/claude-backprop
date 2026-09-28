@@ -16,16 +16,22 @@ Pilotos: **fasthub_resultados** e **unifast_iam**, em paralelo, cada um em sess�
 | Serviços | `api` (`/api/saude`, migração no start), `web` (`/`, nginx faz proxy de `/api`) | serviço de domínio (`/saude`), `keycloak` (`/health/ready`) |
 | Verificação | `task check` | `task verificar` (o e2e exige Postgres de pé) |
 
-## Pré-condição: um projeto do Railway por produto (2026-09-28)
+## O projeto é compartilhado — e o lock-in no lugar do projeto por produto (2026-09-28)
 
-O token de projeto vale para **um ambiente de um projeto**. Com cada produto no seu próprio projeto do
-Railway, o token de stage do Resultados não alcança o IAM, e o escopo fica fechado pela credencial, sem
-hook que confira produto por produto. Se os dois estiverem no mesmo projeto, um token de stage alcança
-os serviços dos dois; aí o limite passa a ser só o artefato (código), não a credencial.
+O primeiro `descobrir` que passou (fasthub_resultados, `b58de88`) mostrou que o token de stage é do
+ambiente `Stage` do projeto `Unifast Products`, com **22 serviços** da empresa: Resultados
+(`fasthub_relatorio_api`, `fasthub_relatorio_web`, `Fasthub_Relatorio_Postgres`), IAM (`unifast-iam`,
+`keycloak-iam`, `postgres-iam`, `postgres-keycloak`), FastHub, LeadsHug, caderno e outros. Um projeto
+por produto foi descartado pelo Gabriel (a gestão ficaria caótica). No lugar, o **lock-in**
+([desenho 0005](../desenho/0005-lock-in-de-servicos-no-projeto-compartilhado.md)): no primeiro
+`descobrir`, o dono escolhe os serviços do repositório e o artefato os fixa por id.
 
-**Como verificar:** o primeiro verbo do piloto, `task implantacao:descobrir -- stage`, imprime o projeto
-e os serviços que o token enxerga. Aparecendo serviço de outro produto: **pare** e separe o projeto
-antes de qualquer verbo de `operar`.
+- **fasthub_resultados:** lock-in escolhido — `fasthub_relatorio_api` (`api`), `fasthub_relatorio_web`
+  (`web`) e `Fasthub_Relatorio_Postgres` (banco, só observa). Os nomes `api`/`web` do artefato não
+  existem no Railway e são trocados junto.
+- **unifast_iam:** mesmo projeto. Nenhum verbo de `operar` lá até o lock-in dele existir.
+- **Um furo achado na leitura, fechado no kit:** `reverter --para <id>` aceitava deploy de outro
+  serviço — num projeto compartilhado, reverteria outro produto.
 
 ## Os prompts de instalação
 
@@ -67,8 +73,8 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 | # | Pergunta | fasthub_resultados | unifast_iam |
 |---|---|---|---|
 | 0 | A API aceita o cliente do adaptador? | **não, depois sim** — `descobrir` (9a82aec) deu HTTP 403 `error code: 1010`: o Cloudflare do Railway recusa o `User-Agent` padrão do urllib antes de olhar o token. Confirmado daqui, sem credencial: sem User-Agent → 403/1010; com `claude-orchestrator-implantacao/0004` → a API responde. Corrigido no kit, com caso na suíte | (mesma correção) |
-| 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | ? | ? |
-| 2 | O `conferir` bate com o painel? (o que acusou) | ? | ? |
+| 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | **sim** — `descobrir` em `b58de88` | ? |
+| 2 | O `conferir` bate com o painel? (o que acusou) | ? — espera o lock-in | ? |
 | 3 | Push no branch de stage dispara deploy sozinho? | ? | ? |
 | 4 | Implantar um SHA publicado (`serviceInstanceDeployV2`) funciona com token de projeto? | ? | ? |
 | 5 | Token de projeto escreve variável (`variableUpsert`)? | ? | ? |

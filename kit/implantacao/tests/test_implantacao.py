@@ -32,8 +32,13 @@ ARTEFATO = textwrap.dedent("""\
       api:
         saude: /health
         env: { arquivo: docs/artifacts/env.yml, secao: variaveis }
+        railway: { nome: produto_api, servico_id: 11111111-1111-4111-8111-111111111111 }
       web:
         saude: /
+        railway: { nome: produto_web, servico_id: 22222222-2222-4222-8222-222222222222 }
+      banco:
+        tipo: banco
+        railway: { nome: Produto_Postgres, servico_id: 33333333-3333-4333-8333-333333333333 }
     ambientes:
       stage:
         tipo: stage
@@ -112,7 +117,10 @@ class Falso:
         return {}
 
     def descobrir(self):
-        return {"projeto": "p", "projeto_id": "p1", "ambiente": "stage", "ambiente_id": "e-stage", "servicos": {"api": "s1"}}
+        return {"projeto": "Compartilhado", "projeto_id": "p1", "ambiente": "Stage", "ambiente_id": "e-stage",
+                "servicos": {"11111111-1111-4111-8111-111111111111": "produto_api",
+                             "22222222-2222-4222-8222-222222222222": "outro_nome",
+                             "99999999-9999-4999-8999-999999999999": "outro-produto"}}
 
     def deploys(self, servico, n=5):
         self.chamadas.append(f"deploys:{servico}")
@@ -227,6 +235,17 @@ class TestArtefato(unittest.TestCase):
         dados = art.ler_yaml(ARTEFATO.replace("variavel: TOKEN_STAGE_TESTE", "variavel: abc123", 1))
         self.assertTrue(any("NOME" in p for p in art.validar(dados)))
 
+    def test_operar_sem_lock_in_e_invalido(self):
+        sem = ARTEFATO.replace("servico_id: 11111111-1111-4111-8111-111111111111", "servico_id: <descobrir>")
+        self.assertTrue(any("lock-in" in p for p in art.validar(art.ler_yaml(sem))))
+        self.assertEqual(art.validar(art.ler_yaml(sem), exigir_lock_in=False), [])
+
+    def test_so_observar_nao_exige_lock_in(self):
+        sem = ARTEFATO.replace("servico_id: 11111111-1111-4111-8111-111111111111", "servico_id: <descobrir>")
+        for troca in ("autonomia: operar",):
+            sem = sem.replace(troca, "autonomia: observar")
+        self.assertEqual(art.validar(art.ler_yaml(sem)), [])
+
     def test_provisionar_e_fase_2(self):
         dados = art.ler_yaml(ARTEFATO.replace("autonomia: operar", "autonomia: provisionar", 1))
         self.assertTrue(any("fase 2" in p for p in art.validar(dados)))
@@ -332,6 +351,33 @@ class TestPolitica(Repo):
         self.assertEqual([r["resultado"] for r in reg], ["ok", "recusado"])
         self.assertEqual(sh("git", "status", "--porcelain", cwd=self.raiz), "")
 
+    def test_banco_so_se_observa(self):
+        for verbo in ("reimplantar", "reiniciar", "reverter", "implantar"):
+            rc, _, err = self.rodar(verbo, "stage", "banco")
+            self.assertEqual(rc, 2, verbo)
+            self.assertIn("é banco", err)
+        self.assertEqual(self.escritas(), [])
+        rc, _, _ = self.rodar("status", "stage", "banco")
+        self.assertEqual(rc, 0)
+
+    def test_descobrir_roda_sem_lock_in_e_marca_o_que_esta_fixado(self):
+        self.escrever("docs/artifacts/implantacao.yml",
+                      ARTEFATO.replace("servico_id: 33333333-3333-4333-8333-333333333333", "servico_id: <descobrir>"))
+        rc, out, err = self.rodar("descobrir", "stage")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("✓ produto_api", out)
+        self.assertIn("mudou de nome", out)          # o web fixado como produto_web aparece como outro_nome
+        self.assertIn("· outro-produto", out)        # do projeto, fora do lock-in
+        self.assertIn("não existe mais no projeto", out)  # o banco fixado em `<descobrir>`: id que o projeto não tem
+
+    def test_sem_lock_in_nenhum_outro_verbo_roda(self):
+        self.escrever("docs/artifacts/implantacao.yml",
+                      ARTEFATO.replace("servico_id: 11111111-1111-4111-8111-111111111111", "servico_id: <descobrir>"))
+        rc, _, err = self.rodar("status", "stage")
+        self.assertEqual(rc, 2)
+        self.assertIn("lock-in", err)
+        self.assertEqual(self.falso.chamadas, [])
+
     def test_fumaca_roda_com_o_ambiente(self):
         rc, _, _ = self.rodar("fumaca", "stage")
         self.assertEqual(rc, 0)
@@ -386,6 +432,8 @@ class TestSemPushLiberado(Repo):
 
 class TestRailway(unittest.TestCase):
     AMB = {"railway": {"projeto_id": "p1", "ambiente_id": "e-stage"}}
+    SERVICOS = {"api": {"railway": {"nome": "produto_api", "servico_id": "s1"}}, "solto": {}}
+    PROJETO = {"s1": "produto_api", "s9": "outro-produto"}
 
     def prov(self, respostas, tipo="projeto"):
         self.enviados = []
@@ -394,7 +442,7 @@ class TestRailway(unittest.TestCase):
             self.enviados.append((cab, json.loads(corpo)))
             return respostas.pop(0)
 
-        return Railway("stage", self.AMB, {"api": {}}, "tok", tipo, transporte=transporte)
+        return Railway("stage", self.AMB, self.SERVICOS, "tok", tipo, transporte=transporte)
 
     def test_credencial_de_outro_ambiente_e_recusada(self):
         p = self.prov([{"data": {"projectToken": {"projectId": "p1", "environmentId": "e-prod"}}}])
@@ -404,7 +452,7 @@ class TestRailway(unittest.TestCase):
 
     def test_escrita_sem_liberacao_nao_chega_a_rede(self):
         p = self.prov([])
-        p._servicos = {"api": "s1"}
+        p._servicos = dict(self.PROJETO)
         with self.assertRaises(RecusaProvedor):
             p.reimplantar("api")
         self.assertEqual(self.enviados, [])
@@ -412,7 +460,7 @@ class TestRailway(unittest.TestCase):
     def test_credencial_de_leitura_nunca_escreve(self):
         p = self.prov([], tipo="leitura")
         p.escrita_liberada = True
-        p._servicos = {"api": "s1"}
+        p._servicos = dict(self.PROJETO)
         with self.assertRaises(RecusaProvedor):
             p.definir("api", "PORT", "1")
         self.assertEqual(self.enviados, [])
@@ -446,15 +494,52 @@ class TestRailway(unittest.TestCase):
 
     def test_variaveis_devolve_so_nomes(self):
         p = self.prov([{"data": {"variables": {"PORT": "3001", "SEGREDO": "valor-que-nao-pode-sair"}}}])
-        p._servicos = {"api": "s1"}
+        p._servicos = dict(self.PROJETO)
         nomes = p.variaveis("api")
         self.assertEqual(nomes, {"PORT", "SEGREDO"})
         self.assertNotIn("valor-que-nao-pode-sair", repr(nomes))
 
+    def test_servico_sem_lock_in_nunca_e_achado_pelo_nome(self):
+        p = self.prov([])
+        p._servicos = dict(self.PROJETO)
+        with self.assertRaises(RecusaProvedor) as ctx:
+            p.logs("solto")
+        self.assertIn("lock-in", ctx.exception.titulo)
+        self.assertEqual(self.enviados, [])
+
+    def test_servico_fixado_que_mudou_de_nome_e_recusado(self):
+        p = self.prov([])
+        p._servicos = {"s1": "renomeado", "s9": "outro-produto"}
+        with self.assertRaises(RecusaProvedor) as ctx:
+            p.logs("api")
+        self.assertIn("mudou de nome", ctx.exception.titulo)
+
+    def test_reverter_para_deploy_de_outro_servico_nao_sai(self):
+        lista = {"data": {"deployments": {"edges": [
+            {"node": {"id": "d-api-2", "status": "SUCCESS", "canRollback": True, "meta": {}}},
+            {"node": {"id": "d-api-1", "status": "REMOVED", "canRollback": True, "meta": {}}}]}}}
+        p = self.prov([lista])
+        p.escrita_liberada = True
+        p._servicos = dict(self.PROJETO)
+        with self.assertRaises(RecusaProvedor):
+            p.reverter("api", para="d-iam-7")
+        mutacoes = [c for _, c in self.enviados if c["query"].lstrip().startswith("mutation")]
+        self.assertEqual(mutacoes, [])
+
+    def test_reverter_para_deploy_do_proprio_servico(self):
+        lista = {"data": {"deployments": {"edges": [
+            {"node": {"id": "d-api-2", "status": "SUCCESS", "canRollback": True, "meta": {}}},
+            {"node": {"id": "d-api-1", "status": "REMOVED", "canRollback": True, "meta": {}}}]}}}
+        p = self.prov([lista, {"data": {"deploymentRollback": True}}])
+        p.escrita_liberada = True
+        p._servicos = dict(self.PROJETO)
+        self.assertEqual(p.reverter("api", para="d-api-1"), "d-api-1")
+        self.assertEqual(self.enviados[-1][1]["variables"], {"id": "d-api-1"})
+
     def test_definir_nao_redeploya(self):
         p = self.prov([{"data": {"variableUpsert": True}}])
         p.escrita_liberada = True
-        p._servicos = {"api": "s1"}
+        p._servicos = dict(self.PROJETO)
         p.definir("api", "PORT", "3001")
         self.assertTrue(self.enviados[0][1]["variables"]["input"]["skipDeploys"])
 
