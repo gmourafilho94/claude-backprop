@@ -62,6 +62,16 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Estado (2026-08-31):** 4 loops fechados (núcleo M-0001, painel M-0001, núcleo inline `::`, painel M-0002),
   ~110 observações; os loops 3 e 4 foram disparados daqui por `claude -p` em sessão própria do repo, com a
   pessoa aprovando nos pontos de parada — a cascata à mão, com o orchestrator como mão
+- **Três lacunas medidas em 2026-09-28, na primeira captura do `fasthub_resultados` (M-0001 a M-0007,
+  45 observações):**
+  - **o veredito é o PRIMEIRO confronto.** As quatro fichas que fecharam CONFORME depois de um
+    re-confronto (M-0001, M-0002, M-0004, M-0005) entram como DIVERGE. É o "falta cobrir o fechamento"
+    deste item, agora com caso;
+  - **as causas saem zeradas nas sete** (`E=0 I=0 R=0 D=0`), com o confronto cheio de `E` e `R`
+    atribuídos: o qa-tester as escreve em tabela e em prosa, e o parser não as lê;
+  - **a transcrição é procurada no projeto do repositório alvo**, e o loop destas sete fichas rodou a
+    partir do `claude-orchestrator`: a transcrição dele está em `~/.claude/projects/` do orchestrator.
+    O que o coletor achou foi a de OUTRA sessão, a que rodou dentro do Resultados.
 - **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
 - **Cron (2026-08-26):** `task rodada:frota` varre todos os repos com fichas; a linha do crontab está
   no `README` do acompanhamento. Rodar de 30 em 30 min captura o estado intermediário (working tree)
@@ -193,6 +203,46 @@ pode quebrar — o mesmo formato dos outros repos.
   ANTES do gate (achou nela dois testes que se contradiziam), e os casos do confronto em arquivo
   SEPARADO do da expectativa, para "nenhum teste aprovado mudou" continuar verificável byte a byte.
   E o ponto cego do `confrontar.py` (arquivo de teste fora das duas listas) apareceu pela quarta vez.
+- **Entradas de 2026-09-28 — `fasthub_resultados`, quatro loops fechados (M-0004 a M-0007: o login, a
+  tela, a janela e o sinal do IAM).** Todos CONFORME no fim; dois passaram por DIVERGE antes. Os
+  achados, sem classificar (a manutenção segue adiada):
+  - **A mutação achou o que a leitura não achou pela sexta ficha seguida** (M-0002 a M-0007) — 43, 21+6,
+    44 e 39 mutantes; 8, 4, 2 e 4 sobreviventes, todos lacunas da EXPECTATIVA e nenhum do código.
+    Desde a M-0005 ela entra **autorizada de antemão no gate** (G4, J5, S3), porque na M-0004 o
+    classificador de permissões negou o primeiro mutante e a volta até o Gabriel custou uma rodada.
+    Reforça o candidato da M-0003: mutação FIXA no `/confrontar`, e a autorização como pergunta
+    fixa do gate — ou uma regra de permissão escopada a `arquivos:`.
+  - **`R` — rodado de outro diretório, o loop fica sem os guardrails do repositório alvo.** Esta
+    sessão rodou a partir do `claude-orchestrator`, que não tem hooks, e escreveu no Resultados.
+    Evidência: na M-0005 o qa-tester aplicou um mutante em `main.tsx`, **fora** de `arquivos:` e da
+    autorização do gate, e nada barrou; ele mesmo restaurou e registrou. A leitura dele: o hook de
+    escopo lê as fichas do projeto da sessão, não as do repositório alvo. É o mesmo desenho da cascata
+    à mão do item 1a — o orchestrator como mão —, e ele tira a trava justamente de quem muta código de
+    autenticação.
+  - **`R` — escrita por shell fora dos hooks: quarta ocorrência** (o `git stash` da medição na M-0004;
+    o `git rm` do SDK e o `npm install` do lockfile na M-0005). Nova nuance: **remover arquivo e
+    regenerar lockfile não têm equivalente em `Write`/`Edit`**, então "editar só por Write/Edit" não
+    fecha a regra. Ou o guard cobre o Bash, ou a ficha declara essas operações.
+  - **Três perguntas que o qa-tester inventou e que valem para o template da expectativa:**
+    - "o que esta mudança toca e já falhava de algum jeito?" — nasceu do W9b da M-0005: a tela dizia
+      "saiu" com o `DELETE` falhando e a sessão viva;
+    - "o que o caminho de preparo do teste deixa pronto e que a produção pode não ter?" — na M-0007 ela
+      pegou o `rawBody` antes do gate, e ainda assim o `cookieParser` e o CORS da linha de baixo do
+      `test/ambiente.ts` escaparam para a mutação. **Ela precisa ser aplicada ao arquivo de preparo
+      linha a linha**;
+    - formato estrito se prova com "o valor certo, mais lixo", e não com lixo puro: sem isso a âncora
+      da regex não é testada (M-0007, `t` e `v1`).
+  - **`E` — teste que monta objeto interno por literal amarra o tipo dele.** Com "nenhum teste muda
+    depois da expectativa", um `new Emissor({...})` escrito na M-0004 obrigou a M-0006 a afrouxar o tipo
+    do construtor.
+  - **`E` — o raio, mesmo medido por oráculo, ainda escapa na documentação.** A M-0005 achou cinco
+    arquivos que a lista candidata não tinha; a M-0006 perdeu o `schema.yml` (achado pela M-0007) e
+    dois "503" que a M-0005 deixou para trás — o `grep` do confronto procurou o nome do arquivo que
+    saiu (`config.js`), e não as palavras do comportamento que mudou. **Sobra de documentação se caça
+    pelo comportamento antigo, não pelo arquivo antigo.**
+  - **O qa-tester lendo o desenho do loop principal funciona:** cinco correções de FATO na ADR-0017
+    antes do gate, uma delas um defeito real (o `LEAST` do Postgres dando tolerância a carimbo nulo).
+  - **O coletor não viu nada disso** — ver o item 1b, entrada de 2026-09-28.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
