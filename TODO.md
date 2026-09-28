@@ -211,6 +211,12 @@ pode quebrar — o mesmo formato dos outros repos.
   kit; falta a cópia no Resultados, o lock-in dos três serviços, e só então `operar`
 - **Desenho `0006` (2026-09-28):** o que se protege é o valor do segredo — `gerar-segredo` (só `gerado: sim`,
   nunca mostra nem registra) e `referenciar` (`${{servico.VAR}}`, confere o alvo pelos nomes) no kit
+- **Estado do piloto (2026-09-28):** Resultados com a parte mecânica provada (todos os verbos contra o Railway
+  real; 12 escritas do agente em stage, nenhuma fora dele; 4 das 10 implantações do aceite); credencial única
+  `RAILWAY_TOKEN_UNIFAST_STAGE` para o projeto inteiro; o Firebase sai de vez (sessão de produto de lá)
+- **Falta aqui:** o coletor (`task rodada:capturar`) ler o `.implantacao/registro.jsonl` de cada repositório,
+  como o 0004 promete — hoje as implantações do aceite são contadas à mão
+- **Depois:** levar o kit a cada repositório da frota que implanta, quando o Gabriel sinalizar
 - **Depende de:** o IAM ter a árvore limpa e o lock-in dele (mesmo projeto do Railway)
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel

@@ -47,7 +47,7 @@ cd ~/repositories/unifast_iam        && claude "Instale o desenho 0004 do claude
 - Serviços: `api` (`apps/api`, `saude: /api/saude`, `env: {arquivo: docs/artifacts/env.yml, secao: variaveis}`)
   e `web` (`apps/web`, `saude: /`). A `api` parece não ter domínio público (a `web` faz o proxy de
   `/api`): confirme no runbook; se for assim, `urls.api` é o domínio da `web`.
-- `verificacao: task check`. Credencial: `RAILWAY_TOKEN_RESULTADOS_STAGE`.
+- `verificacao: task check`. Credencial: `RAILWAY_TOKEN_UNIFAST_STAGE` (era `RAILWAY_TOKEN_RESULTADOS_STAGE`).
 - O `env.yml` tem variáveis sem `segredo:` (`DATABASE_URL`, por exemplo): marque todas, explícito.
 - Hooks `Write|Edit|MultiEdit` hoje: escopo da mudança, escopo do produtor, boundary, secrets, docs,
   log de linha, camada do pipeline — `check-implantacao.py` entra depois do escopo da mudança. O guard
@@ -62,7 +62,7 @@ cd ~/repositories/unifast_iam        && claude "Instale o desenho 0004 do claude
   dos serviços no Railway no runbook.
 - `verificacao`: `task verificar` exige Postgres de pé; para publicar em stage, `task tipos && task test
   && task hooks:test` e o e2e no CI — decida com o Gabriel.
-- Credencial: `RAILWAY_TOKEN_IAM_STAGE`. O `deny` tem `Bash(git push*)` inteiro: troque pelo conjunto do
+- Credencial: `RAILWAY_TOKEN_UNIFAST_STAGE` — a mesma do Resultados. O `deny` tem `Bash(git push*)` inteiro: troque pelo conjunto do
   README (force e `main`). O `origem.branch` de stage é `stage`.
 - O `env.yml` já marca `segredo: sim|nao` em tudo — o adaptador lê a forma de lista e os nomes-modelo.
 
@@ -129,6 +129,8 @@ algumas e não todas. A testar aqui: a referência a variável selada resolve?
 **A Source virou `stage`** (2026-09-28, 19:12Z): `api` e `web` no ar em `5117bfc` = `origin/stage`, saúde 200, e o `conferir` parou de acusar código fora do branch. Sobraram três `FIREBASE_*` no `web` (antes da M-0005; nada as lê). Achado de kit: os ~27 avisos de variável opcional ausente afogavam o sinal — o `conferir` passa a dar ✗ só para `obrigatoria: sim` ausente e junta as opcionais numa linha.
 
 **Os verbos, um por um, contra o Railway real** (kit `cd3609d` em `0ef4424`, 2026-09-28): implantar, reverter, reimplantar e logs funcionaram com o token de projeto (tabela acima). Remover variável no painel: no `web` não disparou deploy; no `api`, disparou. Achados de kit: (a) reverter e reimplantar citavam o deploy antigo — o Railway cria um novo; (b) o `conferir` saía limpo com a `api` sem nenhuma `FIREBASE_*`, porque o `env.yml` só marca uma `obrigatoria: sim` e as condicionais ("só sem emulador", "com as outras IAM_*") contam como opcionais — o convite (ADR-0011) responde 500. O artefato ganha `ambientes.<amb>.exige: {servico: [NOMES]}`. Achado de produto: as `FIREBASE_*` saíram também da `api`, e o convite ainda usa o Firebase. **Decisão do Gabriel (2026-09-28): o Firebase sai de vez — tudo pelo IAM.** Tirá-lo do convite é da sessão de produto do Resultados; até lá, o convite de stage responde 500, conhecido. O `exige` do stage, no artefato de lá, fica com as sete `IAM_*` — nenhuma `FIREBASE_*`.
+
+**Um token por projeto e ambiente, não por repositório** (Gabriel, 2026-09-28): o token de stage do Resultados já enxergava os 22 serviços do `Unifast Products`; um segundo "do IAM" teria o mesmo alcance. Nome único: `RAILWAY_TOKEN_UNIFAST_STAGE`, para todos os repositórios do projeto. O que se perde (revogar por repositório, atribuição pelo nome do token) é pouco — o `registro.jsonl` de cada repositório já diz quem fez o quê.
 
 **Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 

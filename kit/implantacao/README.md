@@ -42,8 +42,10 @@ Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita �
    modo antigo (nenhum push) — de propósito.
 5. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env` (banco com
    `tipo: banco`), `stage` em **`observar`** com a credencial de projeto, `producao` em `nenhuma`. O stage
-   só sobe para `operar` depois do lock-in (primeiro uso, abaixo) — o `check-implantacao` recusa antes. **Nome da credencial por repositório**
-   (`RAILWAY_TOKEN_<REPO>_STAGE`): o arquivo em `~/.config/claude-implantacao/` é por nome.
+   só sobe para `operar` depois do lock-in (primeiro uso, abaixo) — o `check-implantacao` recusa antes. **O nome da credencial segue o projeto e o
+   ambiente do provedor, não o repositório** (`RAILWAY_TOKEN_<PROJETO>_<AMBIENTE>`, ex.:
+   `RAILWAY_TOKEN_UNIFAST_STAGE`): o token de projeto vale para um ambiente de um projeto, então todos os
+   repositórios no mesmo projeto usam o mesmo — quem separa um produto do outro é o lock-in (0005).
 6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa. Segredo
    cujo valor é escolhido pelo produto (chave HMAC, segredo de sessão) leva também `gerado: sim` — só esse
    o `gerar-segredo` gera.
