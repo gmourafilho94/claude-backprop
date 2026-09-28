@@ -2,7 +2,8 @@
 
 O mecanismo do [desenho 0004](../../docs/desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md),
 com a revisão do [0005](../../docs/desenho/0005-lock-in-de-servicos-no-projeto-compartilhado.md): a
-credencial fixa o ambiente, o **lock-in** fixa os serviços.
+credencial fixa o ambiente, o **lock-in** fixa os serviços; e do [0006](../../docs/desenho/0006-o-valor-do-segredo-nunca-passa-pelo-agente.md):
+o que se protege é o **valor** do segredo — o agente gera e referencia, sem nunca vê-lo.
 É a primeira peça do kit que nasce **aqui** e não em `fast_hub_front/claude-framework/` (item 4 do
 `TODO.md`). Chega nos repositórios por instalação, com commit **lá** (regra 4).
 
@@ -13,7 +14,7 @@ credencial fixa o ambiente, o **lock-in** fixa os serviços.
 | `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
 | `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
 | `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 63 casos, sem rede e sem credencial |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 71 casos, sem rede e sem credencial |
 | `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
 | `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
 | `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |
@@ -43,7 +44,9 @@ Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita �
    `tipo: banco`), `stage` em **`observar`** com a credencial de projeto, `producao` em `nenhuma`. O stage
    só sobe para `operar` depois do lock-in (primeiro uso, abaixo) — o `check-implantacao` recusa antes. **Nome da credencial por repositório**
    (`RAILWAY_TOKEN_<REPO>_STAGE`): o arquivo em `~/.config/claude-implantacao/` é por nome.
-6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa.
+6. **`env.yml`**: toda variável com `segredo: sim|não` explícito. Sem marca, o `definir` recusa. Segredo
+   cujo valor é escolhido pelo produto (chave HMAC, segredo de sessão) leva também `gerado: sim` — só esse
+   o `gerar-segredo` gera.
 7. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido.
 8. **CI** (`.github/workflows/ci.yml`), se não houver: `on: push` em `stage` e `main` + `pull_request`,
    com a verificação do repositório e `task hooks:test`. É pré-requisito do *Wait for CI* no Railway.

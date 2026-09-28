@@ -9,7 +9,10 @@ Antes de qualquer chamada ao provedor, a política:
   2. o verbo cabe na `autonomia` do ambiente (produção: no máximo `observar`);
   3. operar exige credencial `projeto`; a de `leitura` nunca escreve;
   4. o provedor confirma que a credencial é DAQUELE ambiente (Railway: `projectToken`);
-  5. serviço só pelo lock-in (`servico_id` fixado pelo dono); banco só se observa (desenho 0005).
+  5. serviço só pelo lock-in (`servico_id` fixado pelo dono); banco só se observa (desenho 0005);
+  6. o VALOR de segredo nunca entra no contexto do agente — nem no comando, nem na saída, nem no
+     registro. O adaptador pode gerar (`gerar-segredo`) e referenciar (`referenciar`); o que vem do
+     usuário ou de terceiro é do dono, no painel (desenho 0006).
 Toda chamada — permitida, recusada ou com erro — vai para `.implantacao/registro.jsonl`, fora do git.
 
 Saída: 0 ok · 1 erro do provedor ou verificação vermelha · 2 recusado pela política · 3 passo manual.
@@ -19,6 +22,8 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
+import secrets
 import subprocess
 import sys
 import time
@@ -37,7 +42,9 @@ VERBOS = {
     "variaveis": "observar", "conferir": "observar",
     "publicar": "operar", "implantar": "operar", "reimplantar": "operar", "reiniciar": "operar",
     "reverter": "operar", "definir": "operar", "fumaca": "operar",
+    "gerar-segredo": "operar", "referenciar": "operar",
 }
+REFERENCIA = re.compile(r"^([^.{}$\s][^.{}$]*)\.([A-Z][A-Z0-9_]*)$")  # servico.VARIAVEL
 FASE_2 = ("ambiente-criar", "ambiente-destruir")
 PASTA_CREDENCIAIS = os.path.expanduser("~/.config/claude-implantacao")
 
@@ -138,6 +145,9 @@ class Adaptador:
         ap.add_argument("--build", action="store_true")
         ap.add_argument("--http", action="store_true")
         ap.add_argument("-n", type=int, default=200)
+        ap.add_argument("--rotacionar", action="store_true", help="gerar-segredo: substituir o valor que já existe")
+        ap.add_argument("--sem-conferir", action="store_true",
+                        help="referenciar: não conferir a variável no serviço referenciado (selada pode não ser listada)")
         return ap
 
     def executar(self, argv) -> int:
@@ -238,7 +248,7 @@ class Adaptador:
         if art.nivel(exigido) >= art.nivel("operar"):
             prov.escrita_liberada = True
 
-        return getattr(self, "_v_" + verbo)(args, prov, dados, amb, alvos, servico)
+        return getattr(self, "_v_" + verbo.replace("-", "_"))(args, prov, dados, amb, alvos, servico)
 
     def _fabrica_padrao(self, dados, nome, amb):
         if dados.get("provedor") == "manual":
@@ -506,11 +516,70 @@ class Adaptador:
         classe = art.Segredos(self.raiz, cfg).classe(nome)
         if classe != "nao":
             raise Recusa(f"`{nome}` não está marcada `segredo: não` no env.yml", [f"classe lida: {classe}"],
-                         "Segredo é do Gabriel, no painel, selado — nunca pelo agente, nunca pela conversa. Se a "
-                         "variável NÃO é segredo, marque `segredo: não` no env.yml (no mesmo commit que a usa).")
+                         "O valor de segredo nunca passa pelo comando (desenho 0006). Segredo gerado por nós: "
+                         f"`task implantacao:gerar-segredo -- {args.ambiente} {s} {nome}`; emitido por outro serviço do "
+                         f"projeto: `task implantacao:referenciar -- {args.ambiente} {s} {nome} <servico>.<VARIAVEL>`; do "
+                         "usuário ou de terceiro: o dono, no painel, selado. Se NÃO é segredo, marque `segredo: não`.")
         self.reg["detalhe"] = f"definiu {nome}"  # o valor não vai para o registro
         prov.definir(s, nome, valor)
         self.p(f"✓ {s}: `{nome}` definida sem redeploy. Para valer: task implantacao:reimplantar -- {args.ambiente} {s}")
+        return 0
+
+    def _nome_e_cfg(self, args, dados, s, verbo, uso):
+        extras = [x for x in args.resto if "=" not in x]
+        if len(extras) < 2:
+            raise Recusa(f"`{verbo}` precisa do nome da variável", [], f"task implantacao:{verbo} -- {uso}")
+        cfg = dados["servicos"].get(s) or {}
+        if not cfg.get("env"):
+            raise Recusa(f"o serviço `{s}` não aponta o env.yml", [],
+                         f"Declare `servicos.{s}.env: {{arquivo: docs/artifacts/env.yml, secao: ...}}`.")
+        return extras, cfg
+
+    def _v_gerar_segredo(self, args, prov, dados, amb, alvos, servico):
+        s = self._um(servico, alvos, "gerar-segredo")
+        extras, cfg = self._nome_e_cfg(args, dados, s, "gerar-segredo", f"{args.ambiente} {s} NOME [--rotacionar]")
+        nome = extras[1]
+        seg = art.Segredos(self.raiz, cfg)
+        if seg.classe(nome) != "sim" or not seg.gerado(nome):
+            raise Recusa(f"`{nome}` não é segredo gerado por nós", [f"segredo: {seg.classe(nome)} · gerado: {seg.gerado(nome)}"],
+                         "Só se gera o segredo cujo valor é escolhido por este produto, marcado `segredo: sim` e "
+                         "`gerado: sim` no env.yml. Emitido por outro sistema: `referenciar`. Do usuário ou de "
+                         "terceiro: o dono, no painel.")
+        if nome in prov.variaveis(s) and not args.rotacionar:
+            raise Recusa(f"`{nome}` já existe em `{s}`", [],
+                         "Gerar de novo troca o valor e quebra quem usa o atual (o outro lado de um par, as sessões). "
+                         "Se é rotação de verdade: --rotacionar, e combine antes o outro lado.")
+        prov.definir(s, nome, secrets.token_urlsafe(48))  # o valor vive só nesta linha — nunca é impresso nem registrado
+        self.reg["detalhe"] = f"{'rotacionou' if args.rotacionar else 'gerou'} {nome}"
+        self.p(f"✓ {s}: `{nome}` gerado e gravado sem redeploy. O valor não foi mostrado nem registrado.")
+        self.p(f"  Sele no painel (a variável → Seal): até lá, a API devolve o valor a quem tem o token.")
+        self.p(f"  Para valer: task implantacao:reimplantar -- {args.ambiente} {s}")
+        return 0
+
+    def _v_referenciar(self, args, prov, dados, amb, alvos, servico):
+        s = self._um(servico, alvos, "referenciar")
+        uso = f"{args.ambiente} {s} NOME <servico>.<VARIAVEL> [--sem-conferir]"
+        extras, cfg = self._nome_e_cfg(args, dados, s, "referenciar", uso)
+        if len(extras) < 3 or not REFERENCIA.match(extras[2]):
+            raise Recusa("`referenciar` precisa de `<servico>.<VARIAVEL>`", [f"recebi: {extras[2:] or '—'}"],
+                         f"task implantacao:referenciar -- {uso}")
+        nome, alvo = extras[1], extras[2]
+        alvo_servico, alvo_var = REFERENCIA.match(alvo).groups()
+        if not art.Segredos(self.raiz, cfg).declarada(nome):
+            raise Recusa(f"`{nome}` não está declarada no env.yml", [], "Declare a variável antes de referenciá-la.")
+        if alvo_servico != "shared" and not args.sem_conferir:
+            existe = prov.variavel_existe(alvo_servico, alvo_var)
+            if existe is None:
+                raise Recusa(f"o serviço `{alvo_servico}` não existe no projeto", [f"referência: {alvo}"],
+                             "Use o nome exato que o `descobrir` mostra.")
+            if not existe:
+                raise Recusa(f"`{alvo_servico}` não tem `{alvo_var}`", [f"referência: {alvo}"],
+                             "A referência resolveria vazio. Confira o nome no painel; se a variável é selada e o "
+                             "Railway não a lista, repita com --sem-conferir.")
+        prov.definir(s, nome, "${{" + alvo + "}}")  # a referência não é segredo; o valor fica no Railway
+        self.reg["detalhe"] = f"referenciou {nome} → {alvo}"
+        self.p(f"✓ {s}: `{nome}` = ${{{{{alvo}}}}} gravado sem redeploy. Nenhum valor passou por aqui.")
+        self.p(f"  Para valer: task implantacao:reimplantar -- {args.ambiente} {s}")
         return 0
 
     def _fumaca(self, nome, amb):

@@ -48,6 +48,12 @@ tasks:
   definir:
     desc: 'Define variável marcada `segredo: não` no env.yml, sem redeploy. Uso: -- <ambiente> <servico> NOME=valor'
     cmds: ['python3 {{.ADAPTADOR}} definir {{.CLI_ARGS}}']
+  gerar-segredo:
+    desc: 'Gera e grava um segredo `gerado: sim` do env.yml, sem mostrar nem registrar o valor. Uso: -- <ambiente> <servico> NOME [--rotacionar]'
+    cmds: ['python3 {{.ADAPTADOR}} gerar-segredo {{.CLI_ARGS}}']
+  referenciar:
+    desc: 'Grava a referência do Railway à variável de outro serviço — o valor fica lá, nunca passa por aqui. Uso: -- <ambiente> <servico> NOME <servico>.<VAR> [--sem-conferir]'
+    cmds: ['python3 {{.ADAPTADOR}} referenciar {{.CLI_ARGS}}']
   fumaca:
     desc: 'Roda o comando `fumaca` do ambiente, com URL_<SERVICO> e AMBIENTE. Uso: -- <ambiente>'
     cmds: ['python3 {{.ADAPTADOR}} fumaca {{.CLI_ARGS}}']

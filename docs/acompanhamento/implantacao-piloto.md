@@ -113,6 +113,14 @@ A ordem revisada:
 5. daí em diante o stage só anda por `publicar`; `definir FONTE_DE_DADOS=silver` + `reimplantar` é o teste
    5; `reverter` (teste 6) só entre dois deploys sem migração.
 
+**As sete `IAM_*` sem ninguém digitar segredo** ([desenho 0006](../desenho/0006-o-valor-do-segredo-nunca-passa-pelo-agente.md),
+2026-09-28): cinco não são segredo e vão por `definir` com os valores do §8c do runbook (`IAM_EMISSOR_URL`,
+`IAM_CLIENTE_ID`, `IAM_API_URL`, `IAM_RETORNO_URL`, `IAM_MAQUINA_ID`); as duas de segredo são emitidas pelo
+realm do IAM e vão por `referenciar` — `IAM_CLIENTE_SEGREDO` → `keycloak-iam.IAM_CLIENTE_RESULTADOS_SEGREDO`,
+`IAM_MAQUINA_SEGREDO` → `keycloak-iam.IAM_MAQUINA_RESULTADOS_SEGREDO` (nomes do `env.yml` do IAM, seção
+`emissor`; o verbo confere que existem). Tudo com `skipDeploys`, e um `reimplantar` no fim — nunca com
+algumas e não todas. A testar aqui: a referência a variável selada resolve?
+
 **Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 
 ## As implantações do piloto

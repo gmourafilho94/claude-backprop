@@ -51,3 +51,6 @@ class Manual:
 
     def definir(self, servico, nome, valor):
         self._passo(f"definir `{nome}` em `{servico}`")
+
+    def variavel_existe(self, servico_nome, variavel):
+        self._passo(f"conferir que `{servico_nome}` tem `{variavel}`")

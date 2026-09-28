@@ -78,6 +78,11 @@ ENV_RESULTADOS = textwrap.dedent("""\
         segredo: não — é a apiKey pública da config web
       CHAVE_DE_SERVICO:
         segredo: "em produção, sim — e ela vive SÓ nas variáveis da Railway"
+      SINAL_SEGREDO:
+        segredo: sim
+        gerado: sim
+      CLIENTE_SEGREDO:
+        segredo: sim
     """)
 
 ENV_IAM = textwrap.dedent("""\
@@ -106,6 +111,8 @@ class Falso:
         self.chamadas, self.escrita_liberada, self.credencial_ok = [], False, True
         self.vars = {"api": {"DATABASE_URL", "PORT", "RAILWAY_PUBLIC_DOMAIN", "SOBROU"}}
         self.lista = [{"id": "d2", "status": "SUCCESS", "sha": "abc", "criado": "", "url": None, "pode_reverter": True}]
+        self.outros = {"keycloak-iam": {"IAM_CLIENTE_RESULTADOS_SEGREDO"}}
+        self.valores = {}
 
     def _escrita(self, oque):
         assert self.escrita_liberada, f"escrita sem liberação: {oque}"
@@ -153,6 +160,10 @@ class Falso:
 
     def definir(self, servico, nome, valor):
         self._escrita(f"definir:{servico}:{nome}")
+        self.valores[nome] = valor
+
+    def variavel_existe(self, servico_nome, variavel):
+        return None if servico_nome not in self.outros else variavel in self.outros[servico_nome]
 
 
 class Repo(unittest.TestCase):
@@ -268,6 +279,12 @@ class TestSegredos(unittest.TestCase):
         self.assertEqual(s.classe("CHAVE_DE_SERVICO"), "sim")    # "em produção, sim"
         self.assertEqual(s.classe("NUNCA_DECLARADA"), "?")
 
+    def test_gerado_so_com_marca_explicita(self):
+        s = self.segredos(ENV_RESULTADOS, "variaveis")
+        self.assertTrue(s.gerado("SINAL_SEGREDO"))
+        self.assertFalse(s.gerado("CLIENTE_SEGREDO"))
+        self.assertFalse(s.gerado("PORT"))
+
     def test_forma_de_lista_do_iam_com_modelos_e_virgulas(self):
         s = self.segredos(ENV_IAM, None)
         self.assertEqual(s.classe("PORT"), "nao")
@@ -333,6 +350,58 @@ class TestPolitica(Repo):
         self.assertEqual(rc, 0)
         self.assertIn("definir:api:PORT", self.escritas())
         self.assertNotIn("3001", json.dumps(self.registro()[-1]))   # o valor não vai para o registro
+
+    def test_definir_recusa_segredo_e_aponta_o_verbo_certo(self):
+        rc, _, err = self.rodar("definir", "stage", "api", "CLIENTE_SEGREDO=x")
+        self.assertEqual(rc, 2)
+        self.assertIn("gerar-segredo", err)
+        self.assertIn("referenciar", err)
+
+    def test_gerar_segredo_nunca_mostra_nem_registra_o_valor(self):
+        rc, out, err = self.rodar("gerar-segredo", "stage", "api", "SINAL_SEGREDO")
+        self.assertEqual(rc, 0, err)
+        valor = self.falso.valores["SINAL_SEGREDO"]
+        self.assertGreaterEqual(len(valor), 60)
+        with open(os.path.join(self.raiz, ".implantacao", "registro.jsonl"), encoding="utf-8") as fh:
+            registro = fh.read()
+        for onde in (out, err, registro):
+            self.assertNotIn(valor, onde)
+        self.assertIn("gerou SINAL_SEGREDO", registro)
+
+    def test_gerar_segredo_so_do_que_e_nosso_gerar(self):
+        for nome in ("CLIENTE_SEGREDO", "PORT", "DATABASE_URL"):
+            rc, _, err = self.rodar("gerar-segredo", "stage", "api", nome)
+            self.assertEqual(rc, 2, nome)
+            self.assertIn("não é segredo gerado por nós", err)
+        self.assertEqual(self.escritas(), [])
+
+    def test_gerar_segredo_nao_sobrescreve_sem_rotacionar(self):
+        self.falso.vars["api"].add("SINAL_SEGREDO")
+        rc, _, err = self.rodar("gerar-segredo", "stage", "api", "SINAL_SEGREDO")
+        self.assertEqual(rc, 2)
+        self.assertIn("já existe", err)
+        rc, _, _ = self.rodar("gerar-segredo", "stage", "api", "SINAL_SEGREDO", "--rotacionar")
+        self.assertEqual(rc, 0)
+
+    def test_referenciar_grava_a_referencia_e_confere_o_alvo(self):
+        rc, out, err = self.rodar("referenciar", "stage", "api", "CLIENTE_SEGREDO", "keycloak-iam.IAM_CLIENTE_RESULTADOS_SEGREDO")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.falso.valores["CLIENTE_SEGREDO"], "${{keycloak-iam.IAM_CLIENTE_RESULTADOS_SEGREDO}}")
+
+    def test_referenciar_recusa_o_que_resolveria_vazio(self):
+        casos = (("keycloak-iam.NAO_EXISTE", "não tem"), ("servico-inexistente.X", "não existe no projeto"),
+                 ("sem-ponto", "precisa de"))
+        for alvo, esperado in casos:
+            rc, _, err = self.rodar("referenciar", "stage", "api", "CLIENTE_SEGREDO", alvo)
+            self.assertEqual(rc, 2, alvo)
+            self.assertIn(esperado, err)
+        rc, _, _ = self.rodar("referenciar", "stage", "api", "CLIENTE_SEGREDO", "keycloak-iam.NAO_EXISTE", "--sem-conferir")
+        self.assertEqual(rc, 0)
+
+    def test_segredo_no_banco_nao(self):
+        rc, _, err = self.rodar("gerar-segredo", "stage", "banco", "X")
+        self.assertEqual(rc, 2)
+        self.assertIn("é banco", err)
 
     def test_variaveis_mostra_nomes_e_marca_o_que_sobrou(self):
         rc, out, _ = self.rodar("variaveis", "stage", "api")
@@ -525,6 +594,7 @@ class TestRailway(unittest.TestCase):
                 self.assertIn(esperado, str(ctx.exception))
             finally:
                 rw.urllib.request.urlopen = original
+                erro.close()
 
     def test_toda_chamada_leva_user_agent_proprio(self):
         """Sem ele o Cloudflare do Railway devolve 403/1010 (medido no piloto, 2026-09-28)."""

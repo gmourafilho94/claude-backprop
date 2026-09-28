@@ -197,6 +197,22 @@ class Railway:
         mapa = self._gql(consulta, self._chaves(servico))["variables"] or {}
         return set(mapa.keys())
 
+    def variavel_existe(self, servico_nome: str, variavel: str):
+        """Para o `referenciar`: o serviço referenciado existe no projeto, e tem a variável?
+
+        Lê só os NOMES, e só do serviço referenciado — não é mutação, e o valor não sai daqui.
+        Devolve None (serviço não existe), True ou False. Variável selada pode não ser listada
+        pelo Railway (NAO CONFIRMADO) — por isso o verbo aceita `--sem-conferir`.
+        """
+        sid = next((i for i, n in self._mapa_do_projeto().items() if n == servico_nome), None)
+        if sid is None:
+            return None
+        consulta = """query($projectId: String!, $environmentId: String!, $serviceId: String) {
+            variables(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) }"""
+        mapa = self._gql(consulta, {"projectId": self.ids["projeto_id"], "environmentId": self.ids["ambiente_id"],
+                                    "serviceId": sid})["variables"] or {}
+        return variavel in mapa
+
     def dominios(self, servico: str) -> list:
         consulta = """query($projectId: String!, $environmentId: String!, $serviceId: String!) {
             domains(projectId: $projectId, environmentId: $environmentId, serviceId: $serviceId) {

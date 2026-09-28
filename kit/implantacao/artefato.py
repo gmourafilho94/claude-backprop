@@ -171,13 +171,16 @@ RIGOR = {"sim": 2, "?": 1, "nao": 0}
 class Segredos:
     """Quais variáveis do serviço são segredo, lidas do env.yml.
 
+    `gerado: sim` ao lado de `segredo: sim` marca o segredo cujo valor é escolhido por nós (chave HMAC,
+    segredo de sessão): só esse o adaptador gera (`gerar-segredo`, desenho 0006). Sem a marca, não gera.
+
     Aceita as duas formas da frota: mapa `NOME: {segredo: sim}` (fasthub_resultados) e lista
     `- {nome: NOME, segredo: nao}` (unifast_iam), inclusive nomes-modelo (`X__<APLICACAO>`) e
     vários nomes numa entrada separados por vírgula. O mesmo nome duas vezes vale pelo mais rigoroso.
     """
 
     def __init__(self, raiz: str, servico_cfg: dict):
-        self.exatos, self.modelos = {}, []
+        self.exatos, self.modelos, self.gerados, self.modelos_gerados = {}, [], set(), []
         env = (servico_cfg or {}).get("env") or {}
         arquivo = env.get("arquivo") if isinstance(env, dict) else None
         if not arquivo:
@@ -189,12 +192,17 @@ class Segredos:
             dados = dados.get(secao) if isinstance(dados, dict) else None
         self._coletar(dados)
 
-    def _registrar(self, nome: str, valor):
+    def _registrar(self, nome: str, valor, gerado=None):
         classe = _classe(valor)
+        e_gerado = _classe(gerado) == "sim"
         if "<" in nome:
-            padrao = "^" + re.sub(r"<[A-Z0-9_]+>", "[A-Z0-9_]+", nome) + "$"
-            self.modelos.append((re.compile(padrao), classe, nome))
+            padrao = re.compile("^" + re.sub(r"<[A-Z0-9_]+>", "[A-Z0-9_]+", nome) + "$")
+            self.modelos.append((padrao, classe, nome))
+            if e_gerado:
+                self.modelos_gerados.append(padrao)
             return
+        if e_gerado:
+            self.gerados.add(nome)
         atual = self.exatos.get(nome)
         if atual is None or RIGOR[classe] > RIGOR[atual]:
             self.exatos[nome] = classe
@@ -206,11 +214,11 @@ class Segredos:
                 for parte in nome.split(","):
                     parte = parte.strip()
                     if NOME_OU_MODELO.match(parte):
-                        self._registrar(parte, no.get("segredo"))
+                        self._registrar(parte, no.get("segredo"), no.get("gerado"))
                 return
             for k, v in no.items():
                 if isinstance(k, str) and NOME_OU_MODELO.match(k) and isinstance(v, dict):
-                    self._registrar(k, v.get("segredo"))
+                    self._registrar(k, v.get("segredo"), v.get("gerado"))
                 else:
                     self._coletar(v)
         elif isinstance(no, list):
@@ -224,6 +232,10 @@ class Segredos:
             if padrao.match(nome):
                 return classe
         return "?"
+
+    def gerado(self, nome: str) -> bool:
+        """Segredo cujo valor é nosso para gerar — só com `gerado: sim` explícito."""
+        return nome in self.gerados or any(p.match(nome) for p in self.modelos_gerados)
 
     def declarada(self, nome: str) -> bool:
         return nome in self.exatos or any(p.match(nome) for p, _, _ in self.modelos)

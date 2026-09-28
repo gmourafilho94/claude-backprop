@@ -209,6 +209,8 @@ pode quebrar — o mesmo formato dos outros repos.
   `descobrir` passou e mostrou o projeto **compartilhado** (`Unifast Products`, 22 serviços). Desenho
   `0005` (lock-in de serviços por id, banco só observa, `reverter --para` só da listagem do serviço) no
   kit; falta a cópia no Resultados, o lock-in dos três serviços, e só então `operar`
+- **Desenho `0006` (2026-09-28):** o que se protege é o valor do segredo — `gerar-segredo` (só `gerado: sim`,
+  nunca mostra nem registra) e `referenciar` (`${{servico.VAR}}`, confere o alvo pelos nomes) no kit
 - **Depende de:** o IAM ter a árvore limpa e o lock-in dele (mesmo projeto do Railway)
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
