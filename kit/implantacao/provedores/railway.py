@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 
 URL = "https://backboard.railway.com/graphql/v2"
+NO_AR = ("SUCCESS", "SLEEPING")
 # O Cloudflare na frente da API recusa o User-Agent padrão do urllib (`Python-urllib/3.x`) com
 # HTTP 403 "error code: 1010", antes de olhar o token. Medido em 2026-09-28 (piloto no
 # fasthub_resultados): sem User-Agent → 403/1010; com este → a API responde.
@@ -228,18 +229,27 @@ class Railway:
         return self._gql(consulta, {"serviceId": c["serviceId"], "environmentId": c["environmentId"],
                                     "commitSha": sha}, escrita=True)["serviceInstanceDeployV2"]
 
-    def reimplantar(self, servico: str):
-        c = self._chaves(servico)
-        consulta = """mutation($serviceId: String!, $environmentId: String!) {
-            serviceInstanceRedeploy(serviceId: $serviceId, environmentId: $environmentId) }"""
-        self._gql(consulta, {"serviceId": c["serviceId"], "environmentId": c["environmentId"]}, escrita=True)
+    def _no_ar(self, servico: str) -> dict:
+        """O deploy que está no ar (último SUCCESS), pela listagem do serviço — nunca o último da lista.
+
+        Achado do piloto (fasthub_resultados, 2026-09-28): `serviceInstanceRedeploy` refez o último deploy,
+        que era um SKIPPED; com Wait for CI, SKIPPED pode ser código com CI vermelho.
+        """
+        ativo = next((d for d in self.deploys(servico, 10) if d["status"] in NO_AR), None)
+        if ativo is None:
+            raise ErroProvedor(f"não há deploy no ar em `{servico}` para refazer ou reiniciar")
+        return ativo
+
+    def reimplantar(self, servico: str) -> str:
+        """Refaz o deploy NO AR (o mesmo commit), lendo as variáveis de agora."""  # NAO CONFIRMADO: deploymentRedeploy com token de projeto
+        ativo = self._no_ar(servico)
+        self._gql("mutation($id: String!) { deploymentRedeploy(id: $id) { id } }", {"id": ativo["id"]}, escrita=True)
+        return ativo["id"]
 
     def reiniciar(self, servico: str) -> str:
-        ultimos = self.deploys(servico, 1)
-        if not ultimos:
-            raise ErroProvedor("não há deploy para reiniciar")
-        self._gql("mutation($id: String!) { deploymentRestart(id: $id) }", {"id": ultimos[0]["id"]}, escrita=True)
-        return ultimos[0]["id"]
+        ativo = self._no_ar(servico)
+        self._gql("mutation($id: String!) { deploymentRestart(id: $id) }", {"id": ativo["id"]}, escrita=True)
+        return ativo["id"]
 
     def reverter(self, servico: str, para: str = None) -> str:
         """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual.  # NAO CONFIRMADO com token de projeto

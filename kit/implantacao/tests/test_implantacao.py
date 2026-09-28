@@ -149,6 +149,7 @@ class Falso:
 
     def reimplantar(self, servico):
         self._escrita(f"reimplantar:{servico}")
+        return "d2"
 
     def reiniciar(self, servico):
         self._escrita(f"reiniciar:{servico}")
@@ -566,11 +567,14 @@ class TestRailway(unittest.TestCase):
         self.assertIn("Project-Access-Token", self.enviados[0][0])
 
     def test_escrita_sem_liberacao_nao_chega_a_rede(self):
-        p = self.prov([])
+        p = self.prov([self._lista("SUCCESS")])
         p._servicos = dict(self.PROJETO)
         with self.assertRaises(RecusaProvedor):
-            p.reimplantar("api")
-        self.assertEqual(self.enviados, [])
+            p.reimplantar("api")            # a listagem (leitura) sai; a mutação, não
+        self.assertEqual(self._mutacoes(), [])
+        with self.assertRaises(RecusaProvedor):
+            p.definir("api", "PORT", "1")   # e a que vai direto à mutação não chega à rede
+        self.assertEqual(len(self.enviados), 1)
 
     def test_credencial_de_leitura_nunca_escreve(self):
         p = self.prov([], tipo="leitura")
@@ -651,6 +655,39 @@ class TestRailway(unittest.TestCase):
         p._servicos = dict(self.PROJETO)
         self.assertEqual(p.reverter("api", para="d-api-1"), "d-api-1")
         self.assertEqual(self.enviados[-1][1]["variables"], {"id": "d-api-1"})
+
+    def _lista(self, *status):
+        return {"data": {"deployments": {"edges": [
+            {"node": {"id": f"d{i}", "status": st, "canRollback": True, "meta": {"commitHash": f"sha{i}"}}}
+            for i, st in enumerate(status)]}}}
+
+    def _mutacoes(self):
+        return [c for _, c in self.enviados if c["query"].lstrip().startswith("mutation")]
+
+    def test_reimplantar_refaz_o_no_ar_e_nao_o_pulado(self):
+        p = self.prov([self._lista("SKIPPED", "SUCCESS"), {"data": {"deploymentRedeploy": {"id": "novo"}}}])
+        p.escrita_liberada = True
+        p._servicos = dict(self.PROJETO)
+        self.assertEqual(p.reimplantar("api"), "d1")
+        (m,) = self._mutacoes()
+        self.assertIn("deploymentRedeploy", m["query"])
+        self.assertEqual(m["variables"], {"id": "d1"})
+
+    def test_reiniciar_o_no_ar_e_nao_o_que_falhou(self):
+        p = self.prov([self._lista("FAILED", "SUCCESS"), {"data": {"deploymentRestart": True}}])
+        p.escrita_liberada = True
+        p._servicos = dict(self.PROJETO)
+        self.assertEqual(p.reiniciar("api"), "d1")
+        self.assertEqual(self._mutacoes()[0]["variables"], {"id": "d1"})
+
+    def test_sem_nada_no_ar_nao_refaz_nada(self):
+        from provedores.railway import ErroProvedor
+        p = self.prov([self._lista("CRASHED", "SKIPPED")])
+        p.escrita_liberada = True
+        p._servicos = dict(self.PROJETO)
+        with self.assertRaises(ErroProvedor):
+            p.reimplantar("api")
+        self.assertEqual(self._mutacoes(), [])
 
     def test_definir_nao_redeploya(self):
         p = self.prov([{"data": {"variableUpsert": True}}])

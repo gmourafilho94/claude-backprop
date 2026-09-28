@@ -14,7 +14,7 @@ o que se protege é o **valor** do segredo — o agente gera e referencia, sem n
 | `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
 | `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
 | `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 71 casos, sem rede e sem credencial |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 74 casos, sem rede e sem credencial |
 | `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
 | `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
 | `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |

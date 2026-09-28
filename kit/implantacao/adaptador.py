@@ -484,8 +484,10 @@ class Adaptador:
 
     def _v_reimplantar(self, args, prov, dados, amb, alvos, servico):
         s = self._um(servico, alvos, "reimplantar")
-        prov.reimplantar(s)
-        self.p(f"✓ {s}: reimplantação disparada")
+        did = prov.reimplantar(s)
+        self.reg["deploy"] = {s: did}
+        self.p(f"✓ {s}: o deploy no ar ({did}) refeito com as variáveis de agora — acompanhe com "
+               f"task implantacao:status -- {args.ambiente} {s}")
         return 0
 
     def _v_reiniciar(self, args, prov, dados, amb, alvos, servico):

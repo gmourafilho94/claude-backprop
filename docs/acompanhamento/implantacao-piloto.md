@@ -75,11 +75,13 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 | 0 | A API aceita o cliente do adaptador? | **não, depois sim** — `descobrir` (9a82aec) deu HTTP 403 `error code: 1010`: o Cloudflare do Railway recusa o `User-Agent` padrão do urllib antes de olhar o token. Confirmado daqui, sem credencial: sem User-Agent → 403/1010; com `claude-orchestrator-implantacao/0004` → a API responde. Corrigido no kit, com caso na suíte | (mesma correção) |
 | 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | **sim** — `descobrir` em `b58de88` | ? |
 | 2 | O `conferir` bate com o painel? (o que acusou) | ? — espera o lock-in | ? |
-| 3 | Push no branch de stage dispara deploy sozinho? | ? | ? |
+| 3 | Push no branch de stage dispara deploy sozinho? | **em parte** — com a Source na `main`, o push na `main` disparou (`a702bad` SUCCESS) e o só-docs foi SKIPPED (Watch Paths). Falta ver com a Source em `stage` | ? |
 | 4 | Implantar um SHA publicado (`serviceInstanceDeployV2`) funciona com token de projeto? | ? | ? |
-| 5 | Token de projeto escreve variável (`variableUpsert`)? | ? | ? |
+| 5 | Token de projeto escreve variável (`variableUpsert`)? | **sim** — sete `IAM_*` em `1c72976`+ (cinco por `definir`, duas por `referenciar`), e o `skipDeploys` **segurou** o deploy (o no ar seguiu `a702bad`) | ? |
 | 6 | Token de projeto reverte (`deploymentRollback`)? | ? | ? |
-| 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | ? | ? |
+| 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | nenhum até aqui — `projectToken`, `project.services`, `deployments` (status, `meta.commitHash`), `variables` e `variableUpsert` funcionaram | ? |
+| 8 | Referência a variável do IAM resolve (inclusive selada)? | **sim** — `reimplantar` em 18:42Z, a v1 subiu com as sete (log sem `IAM_*` faltando), e o **login pelo IAM entrou como interno** | ? |
+| 9 | O `reimplantar` refaz o que está no ar? | **não** — `serviceInstanceRedeploy` refez o **último** deploy (o SKIPPED `a4e867a`), não o no ar (`a702bad`). Sem efeito aqui (só docs entre os dois), mas com Wait for CI um SKIPPED pode ser CI vermelho. Corrigido no kit: `reimplantar` e `reiniciar` agem sobre o deploy **no ar**, pela listagem (`deploymentRedeploy`, a confirmar) | ? |
 
 **Primeira leitura do stage do Resultados** (`task implantacao:status -- stage`, depois do lock-in em `dcffe5a`):
 `api` e `web` com o último deploy **SKIPPED** em `a4e867a` (um commit só de `docs/` na **`main`**, 10:29 de
