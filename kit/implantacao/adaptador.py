@@ -41,6 +41,23 @@ VERBOS = {
 FASE_2 = ("ambiente-criar", "ambiente-destruir")
 PASTA_CREDENCIAIS = os.path.expanduser("~/.config/claude-implantacao")
 
+# O último deploy nem sempre é o que está no ar: o Railway PULA deploy (SKIPPED — Watch Paths sem
+# mudança, ou CI vermelho com Wait for CI) e deploy que FALHA não substitui o anterior. Medido no
+# piloto (fasthub_resultados, 2026-09-28): o último era SKIPPED num commit só de docs/.
+NO_AR = ("SUCCESS", "SLEEPING")
+FALHOU = ("FAILED", "CRASHED")
+SIGNIFICADO = {
+    "SKIPPED": "o Railway pulou — Watch Paths sem mudança, ou CI vermelho com Wait for CI",
+    "FAILED": "o build ou a subida falhou — o que está no ar é o anterior",
+    "CRASHED": "subiu e caiu — o que está no ar é o anterior, se houver",
+    "REMOVED": "substituído", "BUILDING": "construindo", "DEPLOYING": "subindo", "WAITING": "esperando o CI",
+    "QUEUED": "na fila", "INITIALIZING": "iniciando",
+}
+
+
+def no_ar(deploys: list):
+    return next((d for d in deploys if d["status"] in NO_AR), None)
+
 
 class Recusa(Exception):
     def __init__(self, titulo, detalhes, como):
@@ -304,15 +321,21 @@ class Adaptador:
     def _v_status(self, args, prov, dados, amb, alvos, servico):
         branch, cabeca = self._origem(amb)
         for s in alvos:
-            ds = prov.deploys(s, 3)
+            ds = prov.deploys(s, 10)
             if not ds:
                 self.p(f"{s:14} sem deploy")
                 continue
-            d = ds[0]
-            atras = ""
-            if cabeca and d.get("sha") and d["sha"] != cabeca:
-                atras = f"  (origin/{branch} está em {cabeca[:10]})"
-            self.p(f"{s:14} {d['status']:10} {(d.get('sha') or '?')[:10]}  {d.get('criado') or ''}  {d['id']}{atras}")
+            ativo, ultimo = no_ar(ds), ds[0]
+            if ativo:
+                atras = ""
+                if cabeca and ativo.get("sha") and ativo["sha"] != cabeca:
+                    atras = f"  (origin/{branch} está em {cabeca[:10]})"
+                self.p(f"{s:14} no ar: {(ativo.get('sha') or '?')[:10]}  {ativo.get('criado') or ''}  {ativo['id']}{atras}")
+            else:
+                self.p(f"{s:14} NADA NO AR")
+            if ultimo is not ativo:
+                self.p(f"{'':14} último: {ultimo['status']} {(ultimo.get('sha') or '?')[:10]}  {ultimo.get('criado') or ''}"
+                       f"  — {SIGNIFICADO.get(ultimo['status'], '?')}")
         return 0
 
     def _v_logs(self, args, prov, dados, amb, alvos, servico):
@@ -364,16 +387,20 @@ class Adaptador:
                     rc = 1
                 for n in ausentes:
                     self.p(f"  · `{n}` declarada e ausente no provedor (confira se é obrigatória)")
-            ds = prov.deploys(s, 1)
-            if ds:
-                d = ds[0]
-                marca = "✓" if d["status"] == "SUCCESS" else "✗"
-                rc = rc or (0 if marca == "✓" else 1)
-                atras = f"; origin/{branch} em {cabeca[:10]}" if cabeca and d.get("sha") and d["sha"] != cabeca else ""
-                self.p(f"  {marca} último deploy {d['status']} em {(d.get('sha') or '?')[:10]}{atras}")
+            ds = prov.deploys(s, 10)
+            ativo = no_ar(ds)
+            if ativo:
+                atras = f"; origin/{branch} em {cabeca[:10]}" if cabeca and ativo.get("sha") and ativo["sha"] != cabeca else ""
+                self.p(f"  ✓ no ar: {(ativo.get('sha') or '?')[:10]}{atras}")
             else:
-                self.p("  ✗ nenhum deploy")
+                self.p("  ✗ nada no ar")
                 rc = 1
+            if ds and ds[0] is not ativo:
+                ultimo = ds[0]
+                marca = "✗" if ultimo["status"] in FALHOU else "·"
+                rc = rc or (1 if marca == "✗" else 0)
+                self.p(f"  {marca} último: {ultimo['status']} em {(ultimo.get('sha') or '?')[:10]} — "
+                       f"{SIGNIFICADO.get(ultimo['status'], '?')}")
             if cfg.get("saude"):
                 url = self._url(prov, amb, s) + cfg["saude"]
                 status, ms, erro = self._get(url)

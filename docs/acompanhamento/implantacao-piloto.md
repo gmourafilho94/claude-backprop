@@ -81,6 +81,31 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 | 6 | Token de projeto reverte (`deploymentRollback`)? | ? | ? |
 | 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | ? | ? |
 
+**Primeira leitura do stage do Resultados** (`task implantacao:status -- stage`, depois do lock-in em `dcffe5a`):
+`api` e `web` com o último deploy **SKIPPED** em `a4e867a` (um commit só de `docs/` na **`main`**, 10:29 de
+2026-09-28); `banco` SUCCESS de 09/09, sem commit. Três leituras: (a) os serviços muito provavelmente
+acompanham a **`main`**, não o `stage` (parado em `c774cc7`) — o `origem.branch: stage` do artefato ainda não
+é verdade, e o painel confirma; (b) SKIPPED é o Railway pulando o deploy (Watch Paths), não falha; (c)
+`deployments` com `status` e `meta.commitHash` funcionam com token de projeto. Achado de kit: o `status` e
+o `conferir` olhavam só o último deploy e acusariam ✗ num serviço saudável — agora mostram o que está
+**no ar** (último SUCCESS) e dão ✗ só para nada no ar ou último deploy FAILED/CRASHED.
+
+**O primeiro deploy do piloto é a subida da v1** (runbook do Resultados, §0, `a4e867a`). O conferir
+(versão antiga do adaptador) confirmou o quadro: o stage roda a versão de 22/09 (`c774cc7`, onde o branch
+`stage` parou) — `FIREBASE_*` sobrando no `web`, `IAM_*` faltando no `api`; saúde 200 nos dois. O start
+da `api` roda `prisma migrate deploy`: **a v1 migra o banco de stage, e o `reverter` não desfaz esquema**.
+A ordem combinada:
+
+1. kit com o `status` novo (o que está **no ar**) copiado; `status` confirma o SHA no ar;
+2. painel: *Settings → Source*, Watch Paths e auto-deploy de `api` e `web` — só olhar;
+3. Gabriel: o "Antes do deploy" do §0 (IAM de stage, as sete `IAM_*` seladas, Mongo só-leitura, variáveis
+   do pipeline, apagar `FIREBASE_*` do `web`); o `conferir` verifica pelos nomes;
+4. Source → `stage` (se o no ar for `c774cc7`, nada muda no ar); stage sobe para `operar`;
+5. `publicar -- stage` **é** o deploy da v1: teste 3 (o push dispara sozinho?), senão `implantar` (teste 4);
+   `logs api` até `N migrations found` e `API em`; `status`, `saude`, `conferir`;
+6. Gabriel: entrar pelo IAM; `definir FONTE_DE_DADOS=silver` + `reimplantar` é o teste 5 (não é segredo);
+7. teste 6 (`reverter`) só entre dois deploys da v1, nunca através da migração.
+
 **Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 
 ## As implantações do piloto

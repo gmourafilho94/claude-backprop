@@ -105,6 +105,7 @@ class Falso:
     def __init__(self):
         self.chamadas, self.escrita_liberada, self.credencial_ok = [], False, True
         self.vars = {"api": {"DATABASE_URL", "PORT", "RAILWAY_PUBLIC_DOMAIN", "SOBROU"}}
+        self.lista = [{"id": "d2", "status": "SUCCESS", "sha": "abc", "criado": "", "url": None, "pode_reverter": True}]
 
     def _escrita(self, oque):
         assert self.escrita_liberada, f"escrita sem liberação: {oque}"
@@ -124,7 +125,7 @@ class Falso:
 
     def deploys(self, servico, n=5):
         self.chamadas.append(f"deploys:{servico}")
-        return [{"id": "d2", "status": "SUCCESS", "sha": "abc", "criado": "", "url": None, "pode_reverter": True}]
+        return list(self.lista)
 
     def logs(self, servico, tipo="deploy", n=200):
         return ["linha 1", "linha 2"]
@@ -377,6 +378,36 @@ class TestPolitica(Repo):
         self.assertEqual(rc, 2)
         self.assertIn("lock-in", err)
         self.assertEqual(self.falso.chamadas, [])
+
+    def _deploys(self, *status):
+        self.falso.lista = [{"id": f"d{i}", "status": st, "sha": f"sha{i}", "criado": "", "url": None,
+                             "pode_reverter": True} for i, st in enumerate(status)]
+
+    def test_status_mostra_o_que_esta_no_ar_e_nao_o_pulado(self):
+        self._deploys("SKIPPED", "SUCCESS")
+        rc, out, _ = self.rodar("status", "stage", "banco")
+        self.assertEqual(rc, 0)
+        self.assertIn("no ar: sha1", out)
+        self.assertIn("último: SKIPPED", out)
+        self.assertIn("pulou", out)
+
+    def test_conferir_nao_acusa_deploy_pulado(self):
+        self._deploys("SKIPPED", "SUCCESS")
+        rc, out, _ = self.rodar("conferir", "stage", "banco")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("· último: SKIPPED", out)
+
+    def test_conferir_acusa_deploy_que_falhou_mesmo_com_o_anterior_no_ar(self):
+        self._deploys("FAILED", "SUCCESS")
+        rc, out, _ = self.rodar("conferir", "stage", "banco")
+        self.assertEqual(rc, 1)
+        self.assertIn("✗ último: FAILED", out)
+
+    def test_conferir_acusa_nada_no_ar(self):
+        self._deploys("CRASHED", "REMOVED")
+        rc, out, _ = self.rodar("conferir", "stage", "banco")
+        self.assertEqual(rc, 1)
+        self.assertIn("nada no ar", out)
 
     def test_fumaca_roda_com_o_ambiente(self):
         rc, _, _ = self.rodar("fumaca", "stage")
