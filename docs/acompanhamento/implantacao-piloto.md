@@ -75,12 +75,13 @@ Um por repositório, com o token de stage, na ordem do README. `?` até rodar.
 | 0 | A API aceita o cliente do adaptador? | **não, depois sim** — `descobrir` (9a82aec) deu HTTP 403 `error code: 1010`: o Cloudflare do Railway recusa o `User-Agent` padrão do urllib antes de olhar o token. Confirmado daqui, sem credencial: sem User-Agent → 403/1010; com `claude-orchestrator-implantacao/0004` → a API responde. Corrigido no kit, com caso na suíte | (mesma correção) |
 | 1 | `projectToken { projectId environmentId }` responde ao token de projeto? | **sim** — `descobrir` em `b58de88` | ? |
 | 2 | O `conferir` bate com o painel? (o que acusou) | ? — espera o lock-in | ? |
-| 3 | Push no branch de stage dispara deploy sozinho? | **em parte** — com a Source na `main`, o push na `main` disparou (`a702bad` SUCCESS) e o só-docs foi SKIPPED (Watch Paths). Falta ver com a Source em `stage` | ? |
+| 3 | Push no branch de stage dispara deploy sozinho? | **em parte** — com a Source na `main`, o push na `main` disparou (`a702bad` SUCCESS) e o só-docs foi SKIPPED (Watch Paths). **Trocar a Source para `stage` disparou deploy da ponta** (`5117bfc`, `api` e `web`, 19:12Z). Falta um push em `stage` com mudança em `apps/` | ? |
 | 4 | Implantar um SHA publicado (`serviceInstanceDeployV2`) funciona com token de projeto? | ? | ? |
 | 5 | Token de projeto escreve variável (`variableUpsert`)? | **sim** — sete `IAM_*` em `1c72976`+ (cinco por `definir`, duas por `referenciar`), e o `skipDeploys` **segurou** o deploy (o no ar seguiu `a702bad`) | ? |
 | 6 | Token de projeto reverte (`deploymentRollback`)? | ? | ? |
 | 7 | Algum campo `# NAO CONFIRMADO` falhou? (a correção volta para o kit) | nenhum até aqui — `projectToken`, `project.services`, `deployments` (status, `meta.commitHash`), `variables` e `variableUpsert` funcionaram | ? |
 | 8 | Referência a variável do IAM resolve (inclusive selada)? | **sim** — `reimplantar` em 18:42Z, a v1 subiu com as sete (log sem `IAM_*` faltando), e o **login pelo IAM entrou como interno** | ? |
+| 10 | O `logs` lê o que está no ar? | **não** (achado na leitura do kit, depois do `bc2d3b8`) — lia o último deploy. Corrigido: o padrão é o no ar, `--ultimo` dá o último, e o cabeçalho diz de qual deploy é o log | ? |
 | 9 | O `reimplantar` refaz o que está no ar? | **não** — `serviceInstanceRedeploy` refez o **último** deploy (o SKIPPED `a4e867a`), não o no ar (`a702bad`). Sem efeito aqui (só docs entre os dois), mas com Wait for CI um SKIPPED pode ser CI vermelho. Corrigido no kit: `reimplantar` e `reiniciar` agem sobre o deploy **no ar**, pela listagem (`deploymentRedeploy`, a confirmar) | ? |
 
 **Primeira leitura do stage do Resultados** (`task implantacao:status -- stage`, depois do lock-in em `dcffe5a`):
@@ -122,6 +123,10 @@ realm do IAM e vão por `referenciar` — `IAM_CLIENTE_SEGREDO` → `keycloak-ia
 `IAM_MAQUINA_SEGREDO` → `keycloak-iam.IAM_MAQUINA_RESULTADOS_SEGREDO` (nomes do `env.yml` do IAM, seção
 `emissor`; o verbo confere que existem). Tudo com `skipDeploys`, e um `reimplantar` no fim — nunca com
 algumas e não todas. A testar aqui: a referência a variável selada resolve?
+
+**`publicar` funcionou** (2026-09-28): `task check` verde, `origin/stage` de `c774cc7` a `5117bfc` sem force, nenhum deploy disparado (Source ainda na `main`). Entre o no ar e `5117bfc`, nada em `apps/`.
+
+**A Source virou `stage`** (2026-09-28, 19:12Z): `api` e `web` no ar em `5117bfc` = `origin/stage`, saúde 200, e o `conferir` parou de acusar código fora do branch. Sobraram três `FIREBASE_*` no `web` (antes da M-0005; nada as lê). Achado de kit: os ~27 avisos de variável opcional ausente afogavam o sinal — o `conferir` passa a dar ✗ só para `obrigatoria: sim` ausente e junta as opcionais numa linha.
 
 **Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 

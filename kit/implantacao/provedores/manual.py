@@ -28,7 +28,7 @@ class Manual:
     def deploys(self, servico, n=5):
         self._passo(f"ver o status de `{servico}`")
 
-    def logs(self, servico, tipo="deploy", n=200):
+    def logs(self, servico, tipo="deploy", n=200, ultimo=False):
         self._passo(f"ler os logs ({tipo}) de `{servico}`")
 
     def variaveis(self, servico):

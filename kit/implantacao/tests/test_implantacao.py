@@ -134,8 +134,11 @@ class Falso:
         self.chamadas.append(f"deploys:{servico}")
         return list(self.lista)
 
-    def logs(self, servico, tipo="deploy", n=200):
-        return ["linha 1", "linha 2"]
+    def logs(self, servico, tipo="deploy", n=200, ultimo=False):
+        self.chamadas.append(f"logs:{servico}:{'ultimo' if ultimo else 'no-ar'}")
+        lista = self.lista
+        alvo = lista[0] if ultimo else next((d for d in lista if d["status"] in ("SUCCESS", "SLEEPING")), None)
+        return {"deploy": alvo, "ultimo": lista[0], "linhas": ["linha 1", "linha 2"]}
 
     def variaveis(self, servico):
         return set(self.vars.get(servico, set()))
@@ -410,6 +413,15 @@ class TestPolitica(Repo):
         self.assertIn("SOBROU", out)
         self.assertIn("NÃO declarada", out)
 
+    def test_conferir_separa_obrigatoria_de_opcional(self):
+        self.falso.vars["api"] = {"PORT"}          # DATABASE_URL (obrigatoria: sim) fora
+        rc, out, _ = self.rodar("conferir", "stage", "api")
+        self.assertEqual(rc, 1)
+        self.assertIn("✗ `DATABASE_URL` é obrigatória", out)
+        linhas_opcionais = [l for l in out.splitlines() if "sem `obrigatoria: sim`" in l]
+        self.assertEqual(len(linhas_opcionais), 1)  # as opcionais numa linha só
+        self.assertIn("FIREBASE_PRIVATE_KEY", linhas_opcionais[0])
+
     def test_conferir_acusa_variavel_nao_declarada(self):
         rc, out, _ = self.rodar("conferir", "stage", "api")
         self.assertEqual(rc, 1)
@@ -460,6 +472,15 @@ class TestPolitica(Repo):
         self.assertIn("no ar: sha1", out)
         self.assertIn("último: SKIPPED", out)
         self.assertIn("pulou", out)
+
+    def test_logs_sao_do_no_ar_e_avisam_quando_o_ultimo_e_outro(self):
+        self._deploys("FAILED", "SUCCESS")
+        rc, out, _ = self.rodar("logs", "stage", "banco")
+        self.assertEqual(rc, 0)
+        self.assertIn("o no ar: d1 SUCCESS", out)
+        self.assertIn("o último deploy é outro: FAILED", out)
+        rc, out, _ = self.rodar("logs", "stage", "banco", "--ultimo")
+        self.assertIn("o último: d0 FAILED", out)
 
     def test_conferir_nao_acusa_deploy_pulado(self):
         self._deploys("SKIPPED", "SUCCESS")
@@ -688,6 +709,24 @@ class TestRailway(unittest.TestCase):
         with self.assertRaises(ErroProvedor):
             p.reimplantar("api")
         self.assertEqual(self._mutacoes(), [])
+
+    def test_logs_pegam_o_no_ar_e_nao_o_pulado(self):
+        p = self.prov([self._lista("SKIPPED", "SUCCESS"), {"data": {"deploymentLogs": []}}])
+        p._servicos = dict(self.PROJETO)
+        r = p.logs("api")
+        self.assertEqual(r["deploy"]["id"], "d1")
+        self.assertEqual(self.enviados[-1][1]["variables"]["id"], "d1")
+
+    def test_logs_do_ultimo_quando_pedido_e_recusa_sem_no_ar(self):
+        from provedores.railway import ErroProvedor
+        p = self.prov([self._lista("FAILED", "SUCCESS"), {"data": {"deploymentLogs": []}}])
+        p._servicos = dict(self.PROJETO)
+        self.assertEqual(p.logs("api", ultimo=True)["deploy"]["id"], "d0")
+        p = self.prov([self._lista("CRASHED")])
+        p._servicos = dict(self.PROJETO)
+        with self.assertRaises(ErroProvedor) as ctx:
+            p.logs("api")
+        self.assertIn("--ultimo", str(ctx.exception))
 
     def test_definir_nao_redeploya(self):
         p = self.prov([{"data": {"variableUpsert": True}}])

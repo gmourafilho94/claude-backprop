@@ -174,22 +174,28 @@ class Railway:
                           "sha": meta.get("commitHash") if isinstance(meta, dict) else None})
         return saida
 
-    def logs(self, servico: str, tipo: str = "deploy", n: int = 200) -> list:
-        ultimos = self.deploys(servico, 1)
-        if not ultimos:
-            return []
-        did = ultimos[0]["id"]
+    def logs(self, servico: str, tipo: str = "deploy", n: int = 200, ultimo: bool = False) -> dict:
+        """O log do deploy NO AR — ou, com `ultimo`, do último da lista (o que falhou, o que está subindo)."""
+        lista = self.deploys(servico, 10)
+        if not lista:
+            return {"deploy": None, "ultimo": None, "linhas": []}
+        alvo = lista[0] if ultimo else next((d for d in lista if d["status"] in NO_AR), None)
+        if alvo is None:
+            raise ErroProvedor(f"não há deploy no ar em `{servico}` — para o log do último ({lista[0]['status']}), use --ultimo")
+        did = alvo["id"]
         if tipo == "http":
             consulta = """query($id: String!, $n: Int) { httpLogs(deploymentId: $id, limit: $n) {
                 timestamp method path httpStatus totalDuration } }"""  # NAO CONFIRMADO: campos do httpLogs
             linhas = self._gql(consulta, {"id": did, "n": n})["httpLogs"]
-            return [f"{l.get('timestamp')} {l.get('method')} {l.get('path')} {l.get('httpStatus')} "
-                    f"{l.get('totalDuration')}ms" for l in linhas]
+            return {"deploy": alvo, "ultimo": lista[0], "linhas": [
+                f"{l.get('timestamp')} {l.get('method')} {l.get('path')} {l.get('httpStatus')} {l.get('totalDuration')}ms"
+                for l in linhas]}
         campo = "buildLogs" if tipo == "build" else "deploymentLogs"
         consulta = f"""query($id: String!, $n: Int) {{ {campo}(deploymentId: $id, limit: $n) {{
             timestamp severity message }} }}"""
         linhas = self._gql(consulta, {"id": did, "n": n})[campo]
-        return [f"{l.get('timestamp')} {l.get('severity') or ''} {l.get('message')}" for l in linhas]
+        return {"deploy": alvo, "ultimo": lista[0],
+                "linhas": [f"{l.get('timestamp')} {l.get('severity') or ''} {l.get('message')}" for l in linhas]}
 
     def variaveis(self, servico: str) -> set:
         """Só os NOMES. O Railway devolve os valores; eles não saem desta função."""

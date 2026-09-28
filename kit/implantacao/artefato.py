@@ -181,6 +181,7 @@ class Segredos:
 
     def __init__(self, raiz: str, servico_cfg: dict):
         self.exatos, self.modelos, self.gerados, self.modelos_gerados = {}, [], set(), []
+        self.obrigatorias = set()  # só `obrigatoria: sim` explícito; "com as outras", "só sem emulador" não contam
         env = (servico_cfg or {}).get("env") or {}
         arquivo = env.get("arquivo") if isinstance(env, dict) else None
         if not arquivo:
@@ -192,8 +193,10 @@ class Segredos:
             dados = dados.get(secao) if isinstance(dados, dict) else None
         self._coletar(dados)
 
-    def _registrar(self, nome: str, valor, gerado=None):
+    def _registrar(self, nome: str, valor, gerado=None, obrigatoria=None):
         classe = _classe(valor)
+        if "<" not in nome and _classe(obrigatoria) == "sim":
+            self.obrigatorias.add(nome)
         e_gerado = _classe(gerado) == "sim"
         if "<" in nome:
             padrao = re.compile("^" + re.sub(r"<[A-Z0-9_]+>", "[A-Z0-9_]+", nome) + "$")
@@ -214,11 +217,11 @@ class Segredos:
                 for parte in nome.split(","):
                     parte = parte.strip()
                     if NOME_OU_MODELO.match(parte):
-                        self._registrar(parte, no.get("segredo"), no.get("gerado"))
+                        self._registrar(parte, no.get("segredo"), no.get("gerado"), no.get("obrigatoria"))
                 return
             for k, v in no.items():
                 if isinstance(k, str) and NOME_OU_MODELO.match(k) and isinstance(v, dict):
-                    self._registrar(k, v.get("segredo"), v.get("gerado"))
+                    self._registrar(k, v.get("segredo"), v.get("gerado"), v.get("obrigatoria"))
                 else:
                     self._coletar(v)
         elif isinstance(no, list):
