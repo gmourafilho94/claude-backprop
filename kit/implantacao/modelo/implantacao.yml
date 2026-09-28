@@ -37,6 +37,7 @@ ambientes:
     railway: { projeto_id: <task implantacao:descobrir -- stage>, ambiente_id: <idem> }
     urls: { api: https://api-stage.exemplo.up.railway.app, web: https://web-stage.exemplo.up.railway.app }
     fumaca: task test:fumaca                 # recebe URL_API, URL_WEB e AMBIENTE no ambiente do processo
+    # exige: { api: [NOME, ...] }            # obrigatórias NESTE ambiente (o env.yml diz "só sem emulador", "com as outras"…)
 
   producao:
     tipo: producao

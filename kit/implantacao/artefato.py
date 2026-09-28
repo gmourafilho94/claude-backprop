@@ -117,6 +117,18 @@ def validar(dados, exigir_lock_in: bool = True) -> list:
         elif nivel(autonomia) > nivel("nenhuma") and provedor == "railway":
             p.append(f"ambiente `{nome}`: autonomia `{autonomia}` sem `credencial` declarada")
 
+        exige = amb.get("exige")
+        if exige is not None:
+            if not isinstance(exige, dict) or any(not isinstance(v, list) for v in exige.values()):
+                p.append(f"ambiente `{nome}`: `exige` é um mapa serviço → [NOMES] (o que é obrigatório NESTE ambiente)")
+            else:
+                for srv, nomes in exige.items():
+                    if srv not in servicos:
+                        p.append(f"ambiente `{nome}`: `exige.{srv}` — serviço não declarado")
+                    for n in nomes:
+                        if not isinstance(n, str) or not NOME_VARIAVEL.match(n):
+                            p.append(f"ambiente `{nome}`: `exige.{srv}` tem `{n}`, que não é nome de variável")
+
         if nivel(autonomia) >= nivel("operar"):
             origem = amb.get("origem") or {}
             if not isinstance(origem, dict) or not isinstance(origem.get("branch"), str):

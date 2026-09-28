@@ -246,19 +246,22 @@ class Railway:
             raise ErroProvedor(f"não há deploy no ar em `{servico}` para refazer ou reiniciar")
         return ativo
 
-    def reimplantar(self, servico: str) -> str:
-        """Refaz o deploy NO AR (o mesmo commit), lendo as variáveis de agora."""  # NAO CONFIRMADO: deploymentRedeploy com token de projeto
+    def reimplantar(self, servico: str) -> dict:
+        """Refaz o deploy NO AR (o mesmo commit), lendo as variáveis de agora. Confirmado no piloto (2026-09-28)."""
         ativo = self._no_ar(servico)
-        self._gql("mutation($id: String!) { deploymentRedeploy(id: $id) { id } }", {"id": ativo["id"]}, escrita=True)
-        return ativo["id"]
+        novo = self._gql("mutation($id: String!) { deploymentRedeploy(id: $id) { id } }", {"id": ativo["id"]},
+                         escrita=True)["deploymentRedeploy"]
+        return {"novo": (novo or {}).get("id"), "de": ativo["id"]}
 
     def reiniciar(self, servico: str) -> str:
         ativo = self._no_ar(servico)
         self._gql("mutation($id: String!) { deploymentRestart(id: $id) }", {"id": ativo["id"]}, escrita=True)
         return ativo["id"]
 
-    def reverter(self, servico: str, para: str = None) -> str:
-        """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual.  # NAO CONFIRMADO com token de projeto
+    def reverter(self, servico: str, para: str = None) -> dict:
+        """Volta para `para`, ou para o deploy bem-sucedido anterior ao atual. Confirmado no piloto (2026-09-28).
+
+        O Railway cria um deploy NOVO a partir do antigo (sem build): a volta cita os dois.
 
         `para` só vale se estiver na listagem DESTE serviço: num projeto compartilhado, um id de deploy
         de outro produto reverteria o outro produto (achado do piloto, 2026-09-28).
@@ -276,10 +279,12 @@ class Railway:
                 raise ErroProvedor("não há deploy anterior que o Railway aceite reverter (canRollback)")
             para = alvo["id"]
         self._gql("mutation($id: String!) { deploymentRollback(id: $id) }", {"id": para}, escrita=True)
-        return para
+        depois = self.deploys(servico, 1)
+        novo = depois[0]["id"] if depois and depois[0]["id"] not in {d["id"] for d in lista} else None
+        return {"novo": novo, "de": para}
 
     def definir(self, servico: str, nome: str, valor: str):
-        """Com skipDeploys: salvar variável não redeploya sozinho — quem implanta é o verbo."""  # NAO CONFIRMADO com token de projeto
+        """Com skipDeploys: salvar variável não redeploya sozinho — quem implanta é o verbo. Confirmado no piloto."""
         c = self._chaves(servico)
         consulta = """mutation($input: VariableUpsertInput!) { variableUpsert(input: $input) }"""
         self._gql(consulta, {"input": {**c, "name": nome, "value": valor, "skipDeploys": True}}, escrita=True)

@@ -152,7 +152,7 @@ class Falso:
 
     def reimplantar(self, servico):
         self._escrita(f"reimplantar:{servico}")
-        return "d2"
+        return {"novo": "d8", "de": "d2"}
 
     def reiniciar(self, servico):
         self._escrita(f"reiniciar:{servico}")
@@ -160,7 +160,7 @@ class Falso:
 
     def reverter(self, servico, para=None):
         self._escrita(f"reverter:{servico}")
-        return para or "d1"
+        return {"novo": "d9", "de": para or "d1"}
 
     def definir(self, servico, nome, valor):
         self._escrita(f"definir:{servico}:{nome}")
@@ -422,6 +422,23 @@ class TestPolitica(Repo):
         self.assertEqual(len(linhas_opcionais), 1)  # as opcionais numa linha só
         self.assertIn("FIREBASE_PRIVATE_KEY", linhas_opcionais[0])
 
+    def test_conferir_cobra_o_que_o_ambiente_exige(self):
+        # FIREBASE_PRIVATE_KEY é "só sem emulador" no env.yml; em stage o artefato a exige
+        self.escrever("docs/artifacts/implantacao.yml", ARTEFATO.replace(
+            "    fumaca: \"test",
+            "    exige: { api: [FIREBASE_PRIVATE_KEY] }\n    fumaca: \"test"))
+        rc, out, _ = self.rodar("conferir", "stage", "api")
+        self.assertEqual(rc, 1)
+        self.assertIn("✗ `FIREBASE_PRIVATE_KEY` é exigida neste ambiente", out)
+        self.assertIn("exige", open(os.path.join(self.raiz, "docs/artifacts/implantacao.yml"), encoding="utf-8").read())
+
+    def test_exige_mal_formado_e_invalido(self):
+        dados = art.ler_yaml(ARTEFATO)
+        dados["ambientes"]["stage"]["exige"] = {"fantasma": ["X"], "api": ["nao-e-nome"]}
+        problemas = art.validar(dados)
+        self.assertTrue(any("não declarado" in p for p in problemas))
+        self.assertTrue(any("não é nome de variável" in p for p in problemas))
+
     def test_conferir_acusa_variavel_nao_declarada(self):
         rc, out, _ = self.rodar("conferir", "stage", "api")
         self.assertEqual(rc, 1)
@@ -671,11 +688,14 @@ class TestRailway(unittest.TestCase):
         lista = {"data": {"deployments": {"edges": [
             {"node": {"id": "d-api-2", "status": "SUCCESS", "canRollback": True, "meta": {}}},
             {"node": {"id": "d-api-1", "status": "REMOVED", "canRollback": True, "meta": {}}}]}}}
-        p = self.prov([lista, {"data": {"deploymentRollback": True}}])
+        depois = {"data": {"deployments": {"edges": [
+            {"node": {"id": "d-api-3", "status": "DEPLOYING", "canRollback": False, "meta": {}}}]}}}
+        p = self.prov([lista, {"data": {"deploymentRollback": True}}, depois])
         p.escrita_liberada = True
         p._servicos = dict(self.PROJETO)
-        self.assertEqual(p.reverter("api", para="d-api-1"), "d-api-1")
-        self.assertEqual(self.enviados[-1][1]["variables"], {"id": "d-api-1"})
+        self.assertEqual(p.reverter("api", para="d-api-1"), {"novo": "d-api-3", "de": "d-api-1"})
+        rollback = [c for _, c in self.enviados if "deploymentRollback" in c["query"]]
+        self.assertEqual(rollback[0]["variables"], {"id": "d-api-1"})
 
     def _lista(self, *status):
         return {"data": {"deployments": {"edges": [
@@ -689,7 +709,7 @@ class TestRailway(unittest.TestCase):
         p = self.prov([self._lista("SKIPPED", "SUCCESS"), {"data": {"deploymentRedeploy": {"id": "novo"}}}])
         p.escrita_liberada = True
         p._servicos = dict(self.PROJETO)
-        self.assertEqual(p.reimplantar("api"), "d1")
+        self.assertEqual(p.reimplantar("api"), {"novo": "novo", "de": "d1"})
         (m,) = self._mutacoes()
         self.assertIn("deploymentRedeploy", m["query"])
         self.assertEqual(m["variables"], {"id": "d1"})

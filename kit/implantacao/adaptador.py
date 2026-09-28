@@ -406,10 +406,13 @@ class Adaptador:
                 for n in fora:
                     self.p(f"  ✗ `{n}` está no provedor e não no env.yml — o artefato envelheceu, ou a variável sobrou")
                     rc = 1
-                faltam = [n for n in ausentes if n in seg.obrigatorias]
-                opcionais = [n for n in ausentes if n not in seg.obrigatorias]
+                exige = set(((amb.get("exige") or {}).get(s)) or [])
+                obrigatorias = seg.obrigatorias | exige
+                faltam = sorted(set(n for n in ausentes if n in obrigatorias) | (exige - reais))
+                opcionais = [n for n in ausentes if n not in obrigatorias]
                 for n in faltam:
-                    self.p(f"  ✗ `{n}` é obrigatória (env.yml) e não está no provedor")
+                    origem = "exigida neste ambiente (implantacao.yml)" if n in exige else "obrigatória (env.yml)"
+                    self.p(f"  ✗ `{n}` é {origem} e não está no provedor")
                     rc = 1
                 if opcionais:
                     self.p(f"  · {len(opcionais)} declarada(s) sem `obrigatoria: sim` e ausente(s) no provedor: "
@@ -501,10 +504,10 @@ class Adaptador:
 
     def _v_reimplantar(self, args, prov, dados, amb, alvos, servico):
         s = self._um(servico, alvos, "reimplantar")
-        did = prov.reimplantar(s)
-        self.reg["deploy"] = {s: did}
-        self.p(f"✓ {s}: o deploy no ar ({did}) refeito com as variáveis de agora — acompanhe com "
-               f"task implantacao:status -- {args.ambiente} {s}")
+        r = prov.reimplantar(s)
+        self.reg["deploy"] = {s: r}
+        self.p(f"✓ {s}: deploy novo {r.get('novo') or '?'}, refeito do que estava no ar ({r.get('de')}), com as "
+               f"variáveis de agora — acompanhe com task implantacao:status -- {args.ambiente} {s}")
         return 0
 
     def _v_reiniciar(self, args, prov, dados, amb, alvos, servico):
@@ -516,9 +519,10 @@ class Adaptador:
 
     def _v_reverter(self, args, prov, dados, amb, alvos, servico):
         s = self._um(servico, alvos, "reverter")
-        did = prov.reverter(s, args.para)
-        self.reg["deploy"] = {s: did}
-        self.p(f"✓ {s}: revertido para o deploy {did} (imagem e variáveis daquele deploy)")
+        r = prov.reverter(s, args.para)
+        self.reg["deploy"] = {s: r}
+        self.p(f"✓ {s}: revertido — deploy novo {r.get('novo') or '(ainda não listado)'}, com a imagem e as variáveis "
+               f"de {r.get('de')}")
         return 0
 
     def _v_definir(self, args, prov, dados, amb, alvos, servico):
