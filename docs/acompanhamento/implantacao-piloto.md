@@ -90,21 +90,28 @@ acompanham a **`main`**, não o `stage` (parado em `c774cc7`) — o `origem.bran
 o `conferir` olhavam só o último deploy e acusariam ✗ num serviço saudável — agora mostram o que está
 **no ar** (último SUCCESS) e dão ✗ só para nada no ar ou último deploy FAILED/CRASHED.
 
-**O primeiro deploy do piloto é a subida da v1** (runbook do Resultados, §0, `a4e867a`). O conferir
-(versão antiga do adaptador) confirmou o quadro: o stage roda a versão de 22/09 (`c774cc7`, onde o branch
-`stage` parou) — `FIREBASE_*` sobrando no `web`, `IAM_*` faltando no `api`; saúde 200 nos dois. O start
-da `api` roda `prisma migrate deploy`: **a v1 migra o banco de stage, e o `reverter` não desfaz esquema**.
-A ordem combinada:
+**Corrigido em 2026-09-28 — a v1 já está no ar.** A leitura anterior (feita com o `status` que só mostrava
+o último deploy) dizia que o stage rodava a versão de 22/09. Com o `status` novo (`17aeae3`, copiado em
+`3c5095f`): **no ar `a702bad`** (a v1, M-0004 a M-0007), implantado sozinho às 11:52Z por um push na
+**`main`**; o `a4e867a` (só docs) foi SKIPPED. Então: (a) **auto-deploy ligado, seguindo a `main`, com
+Watch Paths** — meia resposta do teste 3; (b) entre `c774cc7` e `a702bad` há três migrações
+(`sessao_propria`, `login_pelo_emissor`, `sinal_recebido`): o banco de stage **provavelmente já migrou**
+(confirmar no log); (c) sem as `IAM_*`, **o login do stage deve estar quebrado agora** — a v1 só entra pelo
+IAM; (d) trocar a Source para `stage` com o branch em `c774cc7` pode implantar código anterior às migrações
+sobre banco migrado. Achado de kit: o `conferir` passa a dar ✗ quando o que está no ar não vem do branch
+de origem declarado.
 
-1. kit com o `status` novo (o que está **no ar**) copiado; `status` confirma o SHA no ar;
-2. painel: *Settings → Source*, Watch Paths e auto-deploy de `api` e `web` — só olhar;
-3. Gabriel: o "Antes do deploy" do §0 (IAM de stage, as sete `IAM_*` seladas, Mongo só-leitura, variáveis
-   do pipeline, apagar `FIREBASE_*` do `web`); o `conferir` verifica pelos nomes;
-4. Source → `stage` (se o no ar for `c774cc7`, nada muda no ar); stage sobe para `operar`;
-5. `publicar -- stage` **é** o deploy da v1: teste 3 (o push dispara sozinho?), senão `implantar` (teste 4);
-   `logs api` até `N migrations found` e `API em`; `status`, `saude`, `conferir`;
-6. Gabriel: entrar pelo IAM; `definir FONTE_DE_DADOS=silver` + `reimplantar` é o teste 5 (não é segredo);
-7. teste 6 (`reverter`) só entre dois deploys da v1, nunca através da migração.
+A ordem revisada:
+
+1. `logs -- stage api` (observar): confirmar `N migrations found`;
+2. Gabriel: as sete `IAM_*` seladas e o resto do "Antes do deploy" do §0 — conserta o login do stage que
+   está no ar (salvar variável redeploya o `a702bad`, que as lê); apagar `FIREBASE_*` do `web`;
+3. stage sobe para `operar`; `publicar -- stage` leva o branch `stage` ao HEAD — com a Source ainda na
+   `main`, o push não dispara nada;
+4. Gabriel troca a Source de `api` e `web` para `stage`; `status` mostra se a troca disparou deploy e de
+   qual SHA (apps/ igual ao `a702bad`: nada muda no ar);
+5. daí em diante o stage só anda por `publicar`; `definir FONTE_DE_DADOS=silver` + `reimplantar` é o teste
+   5; `reverter` (teste 6) só entre dois deploys sem migração.
 
 **Instalação:** fasthub_resultados em `9a82aec` (2026-09-28), 16 arquivos, CI incluído. Ids do Railway ainda comentados no artefato — esperam o `descobrir` passar.
 

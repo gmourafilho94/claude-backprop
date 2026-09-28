@@ -403,6 +403,21 @@ class TestPolitica(Repo):
         self.assertEqual(rc, 1)
         self.assertIn("✗ último: FAILED", out)
 
+    def test_conferir_acusa_no_ar_que_nao_veio_do_branch_de_origem(self):
+        self.rodar("publicar", "stage")                        # origin/stage = H0
+        h0 = sh("git", "rev-parse", "HEAD", cwd=self.raiz)
+        self.escrever("novo.txt", "x")
+        sh("git", "add", ".", cwd=self.raiz)
+        sh("git", "commit", "-qm", "na main, fora do stage", cwd=self.raiz)
+        h1 = sh("git", "rev-parse", "HEAD", cwd=self.raiz)
+        self.falso.lista = [{"id": "d1", "status": "SUCCESS", "sha": h1, "criado": "", "url": None, "pode_reverter": True}]
+        rc, out, _ = self.rodar("conferir", "stage", "banco")
+        self.assertEqual(rc, 1)
+        self.assertIn("não está em origin/stage", out)
+        self.falso.lista[0]["sha"] = h0
+        rc, out, _ = self.rodar("conferir", "stage", "banco")
+        self.assertEqual(rc, 0, out)
+
     def test_conferir_acusa_nada_no_ar(self):
         self._deploys("CRASHED", "REMOVED")
         rc, out, _ = self.rodar("conferir", "stage", "banco")

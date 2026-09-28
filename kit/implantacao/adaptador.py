@@ -392,6 +392,18 @@ class Adaptador:
             if ativo:
                 atras = f"; origin/{branch} em {cabeca[:10]}" if cabeca and ativo.get("sha") and ativo["sha"] != cabeca else ""
                 self.p(f"  ✓ no ar: {(ativo.get('sha') or '?')[:10]}{atras}")
+                sha = ativo.get("sha")
+                if sha and cabeca and sha != cabeca:
+                    # O no ar tem de ter vindo do branch declarado. Se não é ancestral de origin/<branch>, o
+                    # provedor constrói de outro branch (Settings → Source) — medido no piloto, 2026-09-28:
+                    # o stage seguia a main e o artefato dizia `stage`.
+                    r = self.git("merge-base", "--is-ancestor", sha, f"origin/{branch}")
+                    if r.returncode == 1:
+                        self.p(f"  ✗ o que está no ar ({sha[:10]}) não está em origin/{branch} — o provedor deve estar "
+                               f"construindo de outro branch; confira Settings → Source antes de publicar ou trocar a origem")
+                        rc = 1
+                    elif r.returncode != 0:
+                        self.p(f"  · não sei de onde veio {sha[:10]} — o commit não está no git local (git fetch?)")
             else:
                 self.p("  ✗ nada no ar")
                 rc = 1
