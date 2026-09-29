@@ -66,13 +66,46 @@ with open(os.path.join(tdir, "abcdef12-sessao.jsonl"), "w") as f:
     ]:
         f.write(json.dumps(d) + "\n")
 
+# Desenho 0008: duas fichas fechadas, com as datas dos commits fixadas. A M-0008 nasce na transcrição
+# de um subagente (quem escreve a ficha é o qa-tester); a M-0009 não aparece em transcrição nenhuma.
+def commit_em(quando, msg):
+    subprocess.run(["git", "commit", "-qm", msg], cwd=repo, check=True, capture_output=True,
+                   env=dict(os.environ, GIT_COMMITTER_DATE=quando, GIT_AUTHOR_DATE=quando))
+
+
+def ficha_fechada(mid, nome):
+    rel = f"docs/mudancas/{nome}"
+    corpo = "---\nid: {mid}\norigem: pedido\nstatus: {st}\nexpectativa_commit: {exp}\narquivos:\n  - src/a.ts\ntestes:\n  - test/a.spec.ts\n---\n"
+    open(os.path.join(repo, rel), "w").write(corpo.format(mid=mid, st="em-execucao", exp=""))
+    sh("git", "add", rel); commit_em("2030-01-01T12:00:00-03:00", f"test: a expectativa de {mid}")
+    e = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    open(os.path.join(repo, rel), "w").write(corpo.format(mid=mid, st="fechada", exp=e))
+    sh("git", "add", rel); commit_em("2030-01-01T13:10:00-03:00", f"docs: fecha a {mid}")
+    return rel
+
+
+rel8 = ficha_fechada("M-0008", "M-0008-y.md")
+ficha_fechada("M-0009", "M-0009-z.md")
+sub = os.path.join(tdir, "abcdef12-sessao", "subagents"); os.makedirs(sub)
+with open(os.path.join(sub, "agent-x.jsonl"), "w") as f:
+    # O subagente começa às 12:50Z e só escreve a ficha às 13:00Z: o loop começa às 12:50Z.
+    f.write(json.dumps({"type": "user", "timestamp": "2030-01-01T12:50:00.000Z", "isSidechain": True,
+                        "message": {"content": "Escreva a expectativa"}}) + "\n")
+    f.write(json.dumps({"type": "assistant", "timestamp": "2030-01-01T13:00:00.000Z", "isSidechain": True,
+                        "message": {"content": [{"type": "tool_use", "name": "Write", "input": {"file_path": os.path.join(repo, rel8), "content": "x"}}]}}) + "\n")
+# Isca, noutra pasta de projeto: uma ficha de MESMO NOME noutro repositório. Não é a M-0009 daqui.
+outra = os.path.join(home, ".claude", "projects", "-outro-repo"); os.makedirs(outra)
+with open(os.path.join(outra, "sessao.jsonl"), "w") as f:
+    f.write(json.dumps({"type": "assistant", "timestamp": "2030-01-01T11:00:00.000Z",
+                        "message": {"content": [{"type": "tool_use", "name": "Write", "input": {"file_path": "/outro/repo/docs/mudancas/M-0009-z.md", "content": "x"}}]}}) + "\n")
+
 out_csv = os.path.join(tmp, "rodadas.csv")
 env = dict(os.environ, HOME=home)
 r = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "--desde", "2030-01-01",
                     "--csv", out_csv, "--hoje", "2030-01-02"], env=env, capture_output=True, text=True)
 assert r.returncode == 0, r.stderr
 rows = list(csv.DictReader(open(out_csv)))
-ev = {x["evento"]: x for x in rows}
+ev = {x["evento"]: x for x in rows if x["mudanca"] == "M-0007" or x["mudanca"].startswith("inbox:")}
 falhas = []
 def espera(cond, msg):
     if not cond: falhas.append(msg)
@@ -92,7 +125,15 @@ espera(sum(1 for k in ev if k.startswith("transcrição: hook")) == 1, "só hook
 espera("4 arquivos" in ev["ficha: escopo declarado"]["observado"], "lista ignora comentário e conta o ampliado")
 cf = ev["inbox: conflito de artefato com trabalho em andamento"]
 espera(cf["resultado"] == "lacuna" and cf["contrato"] == "c" and cf["repo"] == "alvo_x", "inbox com conflito → lacuna, sem ficha")
-espera(all(x["rodada"] == "1" or x["mudanca"].startswith("inbox:") and x["repo"] == "alvo_x" for x in rows), "rodada 1, repo pelo basename")
+espera(all(x["rodada"] == "1" or x["mudanca"].startswith("inbox:") and x["repo"] == "alvo_x" for x in rows if x["mudanca"] == "M-0007" or x["mudanca"].startswith("inbox:")), "rodada 1, repo pelo basename")
+# o tempo do loop (desenho 0008)
+lp = {x["mudanca"]: x for x in rows if x["evento"] == "tempo do loop"}
+espera("M-0007" not in lp, "ficha em execução não tem tempo de loop")
+espera(lp.get("M-0008", {}).get("observado", "").startswith("total 200 min; expectativa 130 min; execução 70 min (começa com o subagente"),
+       "loop: começa com o subagente que escreveu a ficha, termina no commit que a fecha")
+espera(lp.get("M-0009", {}).get("observado", "").startswith("total 70 min; expectativa 0 min; execução 70 min (sem a escrita"),
+       "loop: sem transcrição, começa no commit da expectativa e diz isso")
+espera(lp.get("M-0008", {}).get("resultado") == "medida", "o tempo do loop é medida, não achado")
 # idempotência
 r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
                      "--csv", out_csv, "--hoje", "2030-01-03"], env=env, capture_output=True, text=True)

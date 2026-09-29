@@ -9,6 +9,8 @@ Lê, no repositório alvo (só leitura — regra 4 deste repo):
   - docs/inbox/*.md        → proposta citada na origem ainda `aguardando-veredito`
 E na transcrição da sessão (~/.claude/projects/<repo>/*.jsonl), desde a data da ficha:
   - comandos /expectativa, /confrontar, /session-end · subagentes chamados · hooks que negaram · mensagens do usuário
+Na ficha fechada, o tempo do loop (desenho 0008): da primeira escrita da ficha nas transcrições,
+subagentes incluídos, ao primeiro commit com `status: fechada`, com a parcial no commit da expectativa.
 
 Só o mecânico ganha `causa_proposta` (desenho 0001): fora do escopo → I; teste declarado ausente → E;
 artefato declarado parado → R. Todo o resto sai com causa vazia — é pessoa quem preenche.
@@ -98,10 +100,89 @@ def data_da_ficha(root, rel):
     return dt.date.fromtimestamp(os.path.getmtime(os.path.join(root, rel))).isoformat()
 
 
+def momento(iso):
+    """ISO do git (`-03:00`) ou da transcrição (`Z`) → datetime com fuso."""
+    return dt.datetime.fromisoformat(iso.strip().replace("Z", "+00:00"))
+
+
+def quando_do_commit(root, sha):
+    iso = git(root, "show", "-s", "--format=%cI", sha).strip()
+    return momento(iso) if iso else None
+
+
+def commit_de_fechamento(root, rel):
+    """O primeiro commit em que a ficha está `fechada`: é onde o loop termina (desenho 0008)."""
+    for l in git(root, "log", "--reverse", "--format=%H %cI", "--", rel).splitlines():
+        sha, iso = l.split(" ", 1)
+        if campo(frontmatter(git(root, "show", f"{sha}:{rel}"))[0], "status") == "fechada":
+            return sha[:7], momento(iso)
+    return None, None
+
+
+def minutos(a, b):
+    return round((b - a).total_seconds() / 60)
+
+
 # ---------- transcrição ----------
 def pasta_transcricao(root):
     slug = os.path.abspath(root).replace("/", "-").replace("_", "-")
     return os.path.join(os.path.expanduser("~"), ".claude", "projects", slug)
+
+
+def todas_as_transcricoes():
+    """As transcrições de TODAS as pastas de projeto, com as dos subagentes: o loop de um repositório
+    pode ser conduzido de outra pasta — o claude-orchestrator orquestra os demais."""
+    raiz = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+    if not os.path.isdir(raiz):
+        return []
+    arqs = []
+    for projeto in sorted(os.listdir(raiz)):
+        pasta = os.path.join(raiz, projeto)
+        if not os.path.isdir(pasta):
+            continue
+        arqs += [os.path.join(pasta, n) for n in sorted(os.listdir(pasta)) if n.endswith(".jsonl")]
+        for n in sorted(os.listdir(pasta)):
+            sub = os.path.join(pasta, n, "subagents")
+            if os.path.isdir(sub):
+                arqs += [os.path.join(sub, s) for s in sorted(os.listdir(sub)) if s.endswith(".jsonl")]
+    return arqs
+
+
+def nascimento_da_ficha(root, rel):
+    """A primeira escrita do arquivo da ficha em qualquer transcrição, de qualquer pasta de projeto e
+    subagentes incluídos — quem escreve a ficha é o qa-tester, e a sessão pode ser a do orchestrator.
+    Casa pelo caminho ABSOLUTO: repositórios diferentes têm fichas com o mesmo nome. É onde o loop
+    começa (desenho 0008)."""
+    alvo = os.path.normpath(os.path.join(root, rel))
+    nome, primeiro, onde = os.path.basename(rel), None, None
+    for arq in todas_as_transcricoes():
+        for line in open(arq, encoding="utf-8", errors="replace"):
+            if nome not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            c = d.get("message", {}).get("content")
+            if d.get("type") != "assistant" or not isinstance(c, list):
+                continue
+            for x in c:
+                if (x.get("type") == "tool_use" and x.get("name") in ("Write", "Edit", "MultiEdit")
+                        and os.path.normpath(str(x.get("input", {}).get("file_path", ""))) == alvo):
+                    ts = d.get("timestamp", "")
+                    if ts and (primeiro is None or momento(ts) < primeiro):
+                        primeiro, onde = momento(ts), arq
+    if primeiro and os.sep + "subagents" + os.sep in onde:
+        # O qa-tester escreve os testes antes e a ficha perto do fim: a expectativa começou quando ele
+        # começou, que é o primeiro registro da transcrição dele.
+        for line in open(onde, encoding="utf-8", errors="replace"):
+            try:
+                ts = json.loads(line).get("timestamp", "")
+            except ValueError:
+                continue
+            if ts:
+                return min(momento(ts), primeiro), "começa com o subagente que escreveu a ficha"
+    return primeiro, "a ficha nasce na transcrição"
 
 
 def eventos_transcricao(root, desde):
@@ -218,6 +299,9 @@ def observar(root, nome_repo, ficha_rel, desde, hoje):
                          observado=f"status={status} e ## Confronto sem veredito", resultado="lacuna",
                          evidencia=f"{ficha_rel} status={status} sem veredito"))
 
+    if status == "fechada":
+        out.extend(tempo_do_loop(root, ficha_rel, exp, base))
+
     for m in re.finditer(r"docs/inbox/[\w./-]+\.md", campo(fm, "origem")):
         p = os.path.join(root, m.group(0))
         if os.path.exists(p):
@@ -242,6 +326,33 @@ def observar(root, nome_repo, ficha_rel, desde, hoje):
                          observado=f"{n_user} mensagens do usuário desde {desde}", resultado="conforme",
                          evidencia=f"transcrição desde {desde}: {n_user} mensagens", fonte="observado (transcrição)"))
     return out
+
+
+def tempo_do_loop(root, ficha_rel, exp, base):
+    """O tempo de relógio do loop completo, da ficha que nasce ao commit que a fecha (desenho 0008).
+
+    Duas parciais: a expectativa (do nascimento ao commit dela, com a espera no gate) e a execução
+    (do commit da expectativa ao fechamento: implementação, confronto e o que o confronto pedir).
+    Sem a escrita da ficha em transcrição nenhuma — a transcrição foi apagada, ou a ficha foi escrita
+    fora do Claude Code —, o início cai no commit da expectativa, e a linha diz isso.
+    """
+    sha_fim, fim = commit_de_fechamento(root, ficha_rel)
+    t_exp = quando_do_commit(root, exp) if exp else None
+    if not fim:
+        return []
+    nasceu, como = nascimento_da_ficha(root, ficha_rel)
+    if nasceu and t_exp and nasceu > t_exp:  # a escrita que sobrou na transcrição é posterior: a primeira se perdeu
+        nasceu = None
+    inicio, de_onde = (nasceu, como) if nasceu else (t_exp, "sem a escrita da ficha nas transcrições: início no commit da expectativa")
+    if not inicio:
+        return []
+    partes = [f"total {minutos(inicio, fim)} min"]
+    if t_exp:
+        partes += [f"expectativa {minutos(inicio, t_exp)} min", f"execução {minutos(t_exp, fim)} min"]
+    return [linha(base, etapa="loop", evento="tempo do loop",
+                  esperado_pelo_desenho="medida (desenho 0008): tempo de relógio, com a espera nos gates; o comparativo é definido com amostra",
+                  observado="; ".join(partes) + f" ({de_onde})", resultado="medida",
+                  evidencia=f"início {inicio.isoformat(timespec='minutes')}; expectativa {exp or '-'}; fechamento {sha_fim} {fim.isoformat(timespec='minutes')}")]
 
 
 def observar_inboxes(root, nome_repo, hoje):

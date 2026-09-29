@@ -22,6 +22,12 @@ for k in sorted(por):
           + " ".join(f"{x}={n}" for x, n in sorted(causas[k].items())))
 print(f"\n{len(rows)} observações; {sum(1 for r in rows if r['fonte'].startswith('observado'))} observadas, "
       f"{sum(1 for r in rows if r['fonte'] == 'relato')} relatadas")
+loops = [r for r in rows if r["evento"] == "tempo do loop"]
+if loops:
+    # Só a medida (desenho 0008). O comparativo ainda não está definido, e por isso nada aqui é achado.
+    print("\nTempo do loop (relógio, com a espera nos gates):")
+    for r in loops:
+        print(f"  {r['repo']:22} {r['mudanca']:8} {r['observado']}")
 abertas = [r for r in rows if r["resultado"] in ("lacuna", "lacuna?", "sinal", "pendente")]
 if abertas:
     print("\nPara debater:")

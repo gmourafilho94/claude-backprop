@@ -28,9 +28,15 @@ esperado_pelo_desenho, observado, resultado, causa_proposta, evidencia, fonte, n
 
 - **`fonte`** separa `observado` (git, ficha, transcrição) de `relato` (o que o modelo escreveu). O
   `## Confronto` e a `causa:` são relato — e são lidos como relato.
-- **`resultado`**: `conforme`, `sinal`, `lacuna`, `lacuna?`, `pendente`.
+- **`resultado`**: `conforme`, `sinal`, `lacuna`, `lacuna?`, `pendente` e `medida` (um número guardado
+  para comparação, que não vai à lista do que debater).
 - **Só o mecânico ganha `causa_proposta` automática**: fora do escopo → `I`; teste declarado ausente → `E`;
   artefato parado → `R`. O resto sai vazio — é pessoa quem preenche.
+- **O tempo do loop** ([desenho 0008](../desenho/0008-o-tempo-do-loop-e-medido.md)): cada ficha
+  fechada ganha uma linha `resultado=medida`, com o total em minutos e duas parciais. A expectativa conta
+  do começo do subagente que escreveu a ficha até o commit dela, com a espera no gate; a execução conta
+  desse commit ao commit que fecha a ficha. É tempo de relógio. O comparativo se define com amostra, e
+  até lá a medida não é achado.
 
 A sessão de manutenção lê `task rodada:ver` e discute **só os achados** — como estão os repositórios e o
 produto —, não a coleta.
