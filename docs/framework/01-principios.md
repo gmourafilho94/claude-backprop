@@ -11,10 +11,13 @@ Fonte: `gateway_unifast/CLAUDE.md`, seção "Como trabalhamos". Todo repositóri
 1. **O framework é a salvaguarda de que o código condiz com o desenho.** Hooks bloqueantes, testes, piso
    de cobertura e artefatos YAML existem para garantir que o que se constrói é o que os ADRs, PRDs e
    `docs/artifacts/` desenham — não para vigiar cada passo.
-2. **Permissão é concedida para o loop rodar.** O `allow` do projeto cobre o ciclo inteiro de
-   implementação (inspecionar, testar, commitar); os pontos vitais — push, produção, segredo, escopo de
-   tenant, destruição de máquina — ficam no `deny` e nos hooks, que rodam antes de qualquer comando
-   permitido. *Pedir permissão passo a passo não é salvaguarda; hook é.*
+2. **Permissão é concedida para o loop rodar — inclusive nos ambientes que o artefato declara como do
+   loop.** O `allow` cobre o ciclo inteiro (inspecionar, testar, commitar, publicar fora da `main` e
+   implantar em stage); os pontos vitais — a `main`, produção, segredo, escopo de tenant, destruição de
+   máquina — ficam no `deny`, nos hooks **e no escopo da credencial**, que rodam antes de qualquer comando
+   permitido. *Pedir permissão passo a passo não é salvaguarda; o que o agente não consegue fazer é.*
+   (Texto de 2026-09-28, [desenho 0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md);
+   o original, do gateway, parava no "hook é".)
 3. **Pergunta ao usuário = decisão de arquitetura ou de produto.** O resto roda no loop e é reportado ao
    final, TODO a TODO — comunicar a conclusão, não pedir licença no meio.
 
@@ -82,6 +85,13 @@ doutrina escrita e a medição divergem; por isso as regras continuam coladas no
 O ritmo semanal do GUIA §8: **Plan** (Opus — contratos, ADRs, `/grill-me`, `/vote`, nenhum código),
 **Exec** (Sonnet — fase a fase), **Maintenance** (Opus — cobertura, auditoria, docs, artefatos, fechar o
 `TODO.md`).
+
+## O que se protege é o valor do segredo
+
+O agente pode gerar, gravar e referenciar segredo; o que ele nunca faz é **ver o valor** — nem no comando,
+nem na saída, nem no registro, nem lendo `.env` ([0006](../desenho/0006-o-valor-do-segredo-nunca-passa-pelo-agente.md),
+[0007](../desenho/0007-a-base-do-guard-vale-em-todo-repositorio.md)). Segredo que só o usuário ou um
+terceiro tem continua com o dono.
 
 ## Aprender pela diferença
 

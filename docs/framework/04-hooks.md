@@ -48,6 +48,14 @@ Os hooks são genéricos; o que é do repositório vive em `.claude/hooks/config
 | `check-docs-pt-br.py` | Pre / `Write\|Edit` | **Avisa** palavra sem acento em `.md` (tabela de ~40 palavras sem homógrafos). Nunca bloqueia, de propósito |
 | `check-inbox-sync.py` | Pre / `Bash` (só `git commit`) | **Bloqueia** o commit se o sha256 de `docs/artifacts/<x>` diverge do registrado no inbox não `entregue`. Inerte sem inbox |
 
+### Do kit de implantação — nascem aqui (`kit/implantacao/`)
+
+| Hook | Evento / matcher | Efeito |
+|---|---|---|
+| `guard-dangerous-commands.py` (versão do kit) | Pre / `Bash` | A base do genérico **mais**: push julgado pelo destino (`push.protegidos`, com padrão; sem ele, nenhum push), Railway só pela porta `task implantacao:*`, `gh pr merge` e alias de push recusados, e a base do 0007 — não ler segredo, não apagar volume. Lê o comando como o shell (desembrulha `bash -c`, `eval`, `xargs`); mensagem de commit é texto. Regra própria do repositório vai para `comandos_bloqueados`, nunca para o código |
+| `check-implantacao.py` | Pre / `Write\|Edit\|MultiEdit` | **Bloqueia** escrever o `implantacao.yml` fora da regra: produção acima de `observar`, `operar` sem lock-in, token colado. Falha fechado |
+| `_kit_compat.py` | — (biblioteca) | A ponte para a `_hooklib` do repositório: usa o que ela tem e completa o que falta — o guard não cai por biblioteca antiga |
+
 ### Do loop da mudança — ainda fora do kit
 
 | Hook | Evento / matcher | Efeito |

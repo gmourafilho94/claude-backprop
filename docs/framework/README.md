@@ -36,6 +36,7 @@ aprende.
 | 8 | [A frota](08-frota.md) | Quem tem o quê, repositório a repositório |
 | 9 | [Medição e manutenção](09-medicao-e-manutencao.md) | Como o framework aprende: rodadas, causas, sessão de manutenção |
 | 10 | [Lacunas conhecidas](10-lacunas-conhecidas.md) | Onde o mecanismo ainda não faz o que a doc promete |
+| 11 | [Implantação](11-implantacao.md) | O agente opera stage: artefato, autonomia, credencial + lock-in, segredo, push |
 | — | [Glossário](glossario.md) | Os termos, em uma linha cada |
 
 Quem vai **instalar** num repositório novo: 1 → 2 → 7 → 4 → 5.
@@ -51,10 +52,13 @@ abril/2026) para dev solo com Claude Max (Opus + Sonnet + Haiku). A origem escri
 núcleo do FastHub e continua sendo a instalação de referência; o kit instalável mora em
 `~/repositories/fast_hub_front/claude-framework/` até ser extraído para cá (item 4 do [`TODO.md`](../../TODO.md)).
 
-## Estado (2026-09-24)
+## Estado (2026-09-28)
 
 - **Instalado com o loop completo** em 8 repositórios (ver [A frota](08-frota.md)).
-- **Loops fechados:** gateway_unifast (2), fast_hub_front (2), fasthub_resultados (2), unifast_iam (4).
+- **Loops fechados:** gateway_unifast (2), fast_hub_front (2), fasthub_resultados (7), unifast_iam (4).
 - **Sessão de manutenção:** nenhuma ainda — adiada até uma amostra de ~10 loops (decisão de 2026-08-31).
-- **Kit:** atrás das instalações; os hooks do loop, os comandos e os agentes especializados ainda se
-  copiam à mão de um repositório irmão.
+- **Implantação** ([capítulo 11](11-implantacao.md)): o kit nasceu aqui (`kit/implantacao/`, desenhos
+  0004–0007); o fasthub_resultados opera o stage pelo agente; a frota entra em ondas (todos, menos
+  databricks e lucida).
+- **Kit do loop:** ainda atrás das instalações; os hooks do loop, os comandos e os agentes especializados
+  ainda se copiam à mão de um repositório irmão.

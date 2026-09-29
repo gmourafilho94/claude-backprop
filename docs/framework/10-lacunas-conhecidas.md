@@ -104,12 +104,30 @@ Só pega atribuição `NOME = "valor"`. O `configs.py` do `unifast_databricks` t
 As regras não se somam. No `unifast_iam`, uma quarta regra ficou morta para três pastas, e o `process_env`
 teve de ser repetido em cada regra para contornar. Ordene as regras do mais específico ao mais geral.
 
-## Implantação: seguro por acaso, cego por desenho
+## Implantação: o que ainda falta
 
-Nenhum repositório implanta por CI, e o agente não vê o provedor: escreve o runbook e o Gabriel executa.
-Nos três repositórios de código do FastHub (gateway, painel, processador) não há padrão `railway` nem no
-guard nem no `deny` — hoje é seguro só porque o CLI não está instalado. O gateway, o Resultados, o IAM,
-o jira e o databricks não têm CI. Proposta em [0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md).
+A lacuna de 2026-09-24 ("seguro por acaso, cego por desenho") tem mecanismo desde 2026-09-28: o
+[capítulo 11](11-implantacao.md). O que ainda falta:
+- **A frota:** só o fasthub_resultados opera stage pelo agente; os outros entram em ondas
+  ([`implantacao-frota.md`](../acompanhamento/implantacao-frota.md)). Até lá, neles, o bloqueio do Railway
+  depende do config de cada um.
+- **O CD não está nos comandos do loop** — o `/session-end` não sabe implantar; pede-se à sessão.
+- **Entre produtos, o limite é o lock-in** (código), não a credencial: o projeto do Railway é compartilhado.
+- **O rollback não atravessa migração**, e o coletor não lê o `registro.jsonl`.
+
+## Uma sessão escreve em outro repositório
+
+**O quê.** "Uma sessão por repositório" é regra escrita, sem trava. Os hooks de um repositório julgam
+escrita pelo caminho relativo à raiz dele; escrita em `../outro-repo` não é julgada pelos hooks do outro.
+
+**Evidência.** Em 2026-09-28, oito arquivos do `unifast_iam` (`env.yml`, runbook, realm do Keycloak…)
+ficaram modificados por uma sessão do fasthub_resultados — o `TODO.md` do IAM registra que "o dono delas é
+aquela sessão". E a captura do Resultados (`08dc235`) registra o loop rodando **do orchestrator** sem os
+guardrails do repositório alvo.
+
+**Enquanto não há mecanismo.** Pedir a cada sessão que trabalhe só no próprio repositório; conferir a
+árvore dos outros antes de instalar ou fechar. Candidato a hook: recusar escrita fora de
+`CLAUDE_PROJECT_DIR` que não seja caminho sintético.
 
 ## Lacunas do próprio kit
 
