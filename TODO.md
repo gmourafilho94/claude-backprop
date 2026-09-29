@@ -127,6 +127,18 @@ pode quebrar — o mesmo formato dos outros repos.
   hooks `Write|Edit` — o modo auto instrui isso. Antes de qualquer `task cascata`: (1) trust por repo em
   `~/.claude.json`; (2) sonda de hook no início de cada disparo; (3) hook de conteúdo também sobre `Bash`
   que escreve (sed -i/heredoc/`>`), ou `git diff` pós-sessão como verificação — o hook não vê o sed
+- **Feito à mão em 2026-09-29, por decisão do Gabriel:** uma sessão daqui por repositório, que aciona o
+  loop dele e recebe o resultado. O `fasthub_resultados` rodou M-0010 a M-0012 inteiras numa sessão
+  `-p` retomada a cada gate: 6 disparos, 290 turnos e ~US$ 112, pela soma do que cada disparo
+  relatou. Os disparos que implementam e confrontam levaram de 70 a 97 min cada.
+  - A receita está no capítulo 6, «A cascata».
+  - As três travas desta entrada funcionaram: *trust*, sonda (guard recusou o push na `main`) e o
+    `git log`/`git status` lido depois de cada disparo.
+  - Dois limites novos: a allowlist não libera Write/Edit (`--permission-mode acceptEdits`), e o `-p`
+    mata tarefa de fundo aos 600 s (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` e subagente em primeiro
+    plano).
+  - O que falta para `task cascata`: automatizar o disparo e a retomada; e o hook de conteúdo sobre
+    Bash, porque a escrita por heredoc voltou a acontecer (item 8).
 - **Depende de:** 1 (o loop precisa funcionar antes de ser disparado sem humano)
 - **Pronto quando:** `task fila` agrega contrato × lado × fase × `estado:` × confronto dos três repos;
   `task cascata SLUG=` propaga e dispara `claude -p` por follower com inbox pendente, em branch
@@ -243,6 +255,36 @@ pode quebrar — o mesmo formato dos outros repos.
   - **O qa-tester lendo o desenho do loop principal funciona:** cinco correções de FATO na ADR-0017
     antes do gate, uma delas um defeito real (o `LEAST` do Postgres dando tolerância a carimbo nulo).
   - **O coletor não viu nada disso** — ver o item 1b, entrada de 2026-09-28.
+- **Entradas de 2026-09-29 — `fasthub_resultados`, M-0010 a M-0012, conduzidas daqui por `claude -p`**
+  (capítulo 6, «A cascata»). As três fecharam CONFORME, com mutação (29/31, 34/35 e 37/39 mortos). Os
+  tempos de loop, pelo desenho 0008: 211, 75 e 77 min.
+  - **`R`, com duas ocorrências e o sinal já dado: a doutrina «hooks não rodam em subagent» está
+    errada.** Ela está em `fast_hub_front/claude-framework/README.md:111`, no `template/TODO.md:16`,
+    no `tech-lead.md:34` e no CLAUDE.md do Resultados.
+    - O lucida mediu o contrário em 2026-08-17/18 (memória `hooks-rodam-em-subagent`).
+    - No Resultados, o `qa-tester` da M-0011 e o da M-0012 tiveram escrita recusada pelo
+      `check-escopo-da-mudanca`. A ficha precisou ir a `confrontada` antes de ele criar os testes
+      `*.confronto.*`.
+    - Ajuste proposto: corrigir o texto no kit; e o hook de escopo deixar o `qa-tester` escrever
+      teste de confronto com a ficha em execução.
+  - **`R` — o `task confrontar` acusa DIVERGE que não é do diff.** Três formas, nas M-0008 a M-0010:
+    - o intervalo `expectativa..HEAD` arrasta os arquivos de outra ficha quando os commits se
+      intercalam;
+    - os testes `*.confronto.*` do `qa-tester` contam como fora do escopo;
+    - a árvore de trabalho traz os arquivos da ficha seguinte, ainda sem commit.
+
+    Ajuste proposto: olhar os commits da ficha, e não o intervalo, e ignorar os testes de confronto.
+    Mitigado desde 2026-09-29 pela regra de uma ficha por vez.
+  - **`R` — escrita por heredoc, de novo.** Um `qa-tester` escreveu o `api-falsa.ts` por heredoc
+    (disparo 1 da M-0010), mesmo com a regra no prompt. O diff saiu igual ao de um Edit, mas os hooks
+    não viram. É a mesma entrada do item 6 (hook de conteúdo sobre Bash que escreve).
+  - **`D` — a pergunta da mutação no gate.** Esquecida na M-0008 e na M-0009, e o classificador negou
+    os mutantes. Feita da M-0010 em diante, e a mutação rodou inteira. Candidata a pergunta fixa do
+    `/expectativa`.
+  - **O coletor lê o PRIMEIRO veredito da seção.** A M-0010 teve confronto (DIVERGE) e re-confronto
+    (CONFORME), e o `rodadas.csv` registrou DIVERGE. É item do 1b.
+  - **O `subagent-checklist.md`, que o `/expectativa` manda colar, não existe no Resultados.** A sessão
+    montou o bloco a partir do CLAUDE.md. É item do kit (item 4).
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3

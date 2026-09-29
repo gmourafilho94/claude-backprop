@@ -94,6 +94,11 @@ Não há forma definida de **aceitar um `conflito:`** no inbox: no loop 2 o mode
 Numa sessão `claude -p` em diretório sem *trust*, o `allowlist` do projeto é ignorado e o classificador do
 modo auto decide cada comando; os hooks rodam. Pré-requisito da cascata automática (`TODO.md` item 6).
 
+Com *trust*, dois limites medidos em 2026-09-29, e a forma de contorná-los está no
+[capítulo 6](06-multi-repo.md), «A cascata»:
+- **A allowlist não libera Write/Edit.** Sem `--permission-mode acceptEdits`, nenhuma edição passa.
+- **O `-p` encerra tarefas de fundo aos 600 s.** Um subagente em fundo morre no meio.
+
 ## `check-secrets` não vê credencial devolvida por `return`
 
 Só pega atribuição `NOME = "valor"`. O `configs.py` do `unifast_databricks` tinha e-mail e senha num

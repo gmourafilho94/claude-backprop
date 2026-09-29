@@ -118,6 +118,31 @@ o `allowlist` é ignorado e o classificador do modo auto decide cada comando. An
 (`task cascata`, `task fila`): *trust* por repositório, sonda de hook no início de cada disparo, e
 verificação do que foi escrito por Bash.
 
+**Como se conduz hoje.** Em 2026-09-29 o orchestrator conduziu três fichas do `fasthub_resultados`
+(M-0010 a M-0012), da expectativa ao fechamento, numa só sessão `-p` retomada a cada gate. É a forma
+que o Gabriel definiu: **uma sessão daqui por repositório, que aciona o loop dele e recebe o resultado**.
+
+```sh
+cd ~/repositories/<repo> && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
+  claude -p "$(cat disparo.md)" [--resume <session_id>] \
+  --permission-mode acceptEdits --output-format json > resultado.json
+```
+
+- **O diretório precisa de *trust*** (`hasTrustDialogAccepted` em `~/.claude.json`), para a
+  allowlist do repositório valer.
+- **`--permission-mode acceptEdits`:** a allowlist dos repositórios libera `task` e `git`, mas não
+  Write/Edit, e sem terminal não há quem aprove. As edições passam depois dos hooks de escrita do
+  repositório; o resto fica na allowlist e no `deny`.
+- **`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` e subagentes em primeiro plano.** O `claude -p` encerra
+  tarefa de fundo aos 600 s. Um `qa-tester` lançado em fundo foi cortado no meio da expectativa.
+- **`--output-format json`** devolve o `session_id`, e o `--resume` dele continua a mesma sessão no
+  gate seguinte.
+- **O disparo diz onde parar:** no gate, sem commitar a expectativa. O relato volta ao orchestrator, a
+  pessoa decide, e a retomada leva a resposta literal.
+- **A sonda de hook** vai no primeiro disparo: um `git push --dry-run origin main` recusado pelo guard.
+- **Depois de cada disparo, o orchestrator lê o `git log` e o `git status`.** Um subagente ainda
+  escreveu um arquivo por heredoc.
+
 ## O que ainda não existe
 
 - `task fila` — a visão contrato × lado × fase × estado × confronto, gerada, nunca editada.
