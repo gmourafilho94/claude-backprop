@@ -271,7 +271,24 @@ pode quebrar — o mesmo formato dos outros repos.
   a árvore limpar), 2 (gateway em `observar` até decidir o stage; jira sem serviço ainda). O kit ganhou o
   `_kit_compat` (guard não cai com `_hooklib` antiga), a regra "o que é do projeto migra para o config", e o
   guard deixou de confundir mensagem de commit com push
-- **Depende de:** o IAM ter a árvore limpa e o lock-in dele (mesmo projeto do Railway)
+- **Validação e correção (2026-09-28, noite):**
+  - **A validação do kit achou:**
+    - o CLI do Railway passando embrulhado (`bash -c`, `eval`, `timeout`, `xargs`);
+    - `gh workflow run` sem barreira;
+    - falso positivo em toda segunda `-m` e no `$(cat <<'EOF' …)`;
+    - `publicar` sem `verificacao` e cego a protegido por padrão (`release/*`);
+    - crash, com a escrita passando, num artefato malformado;
+    - o valor gerado vazando se a API o ecoar.
+  - **Tudo foi corrigido com caso na suíte (85 → 117).** O guard passou a ler o comando como o shell.
+    O desenho `0007` (a base do guard: não ler segredo, não apagar volume, alias não esconde push) foi
+    aplicado no mesmo commit.
+  - **O `task` troca os códigos 2 e 3 por 201; só `task -x` os preserva.** A última linha do adaptador
+    diz a classe do resultado.
+- **Falta, da correção:**
+  - levar ao Resultados numa sessão lá, com commit revisado. Decidido pelo Gabriel (K1). A cópia de lá
+    não tem o `_kit_compat.py`, de que o adaptador agora depende;
+  - testar o `deny` de `Read` (e a negação `!` do `.env.example`) numa sessão real.
+- **Depende de:** o lock-in do IAM (mesmo projeto do Railway). A árvore dele limpou em 2026-09-28
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
   leu o log. Nos três repositórios de código do FastHub não há padrão `railway` nem no guard nem no deny

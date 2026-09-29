@@ -5,8 +5,12 @@ version: '3'
 #   includes:
 #     implantacao: ./.claude/implantacao/Taskfile.yml
 #
-# Uso: task implantacao:<verbo> -- <ambiente> [servico] [opções]
+# Uso: task -x implantacao:<verbo> -- <ambiente> [servico] [opções]
 # A política (autonomia, credencial do ambiente certo, segredo) está no adaptador, não aqui.
+#
+# Os códigos de saída: 0 ok · 1 falha · 2 recusado · 3 passo manual. Sem `-x` o task troca todo código
+# diferente de 0 por 201 (e nenhuma opção do Taskfile ou do .taskrc muda isso, no task 3.51) — por isso a
+# última linha do adaptador diz a classe: `[implantacao] resultado: OK | FALHA | RECUSADO | PASSO MANUAL`.
 
 vars:
   ADAPTADOR: '{{.ROOT_DIR}}/.claude/implantacao/adaptador.py'

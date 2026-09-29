@@ -6,24 +6,47 @@ valor; UUID só em chave `*_id`. A regra é a mesma que o adaptador cobra (`arte
 hook é a camada que avisa ANTES de alguém escrever a regra errada — a trava principal continua sendo
 a credencial, que o arquivo não concede.
 
+Falha fechado: se o próprio hook quebrar (biblioteca que não importa, artefato.py ausente, exceção ao
+julgar) numa escrita do artefato, a escrita é recusada com exit 2 — exit 1 o Claude Code trata como
+aviso e deixa a escrita passar. Escrita em outro arquivo não é assunto deste hook e passa.
+
 Não existe escape por comentário: autonomia é decisão do dono do repositório.
 """
 
+import json
 import os
 import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, AQUI)
-for candidato in (os.path.join(AQUI, "..", "implantacao"), os.path.join(AQUI, "..")):
-    if os.path.exists(os.path.join(candidato, "artefato.py")):
-        sys.path.insert(0, os.path.abspath(candidato))
-        break
-
-from _kit_compat import block, config, is_write_tool, read_input, rel_path, target_file  # noqa: E402
-import artefato as art  # noqa: E402
+CAMINHO = "docs/artifacts/implantacao.yml"   # o mesmo de artefato.CAMINHO — aqui para julgar mesmo sem ele
+_ENTRADA = None
 
 
-def texto_resultante(data):
+def entrada() -> dict:
+    """O JSON do Claude Code, lido uma vez (o caminho de falha precisa dele depois)."""
+    global _ENTRADA
+    if _ENTRADA is None:
+        try:
+            dados = json.load(sys.stdin)
+        except Exception:
+            dados = {}
+        _ENTRADA = dados if isinstance(dados, dict) else {}
+    return _ENTRADA
+
+
+def e_o_artefato(data: dict) -> bool:
+    if data.get("tool_name") not in ("Write", "Edit", "MultiEdit"):
+        return False
+    alvo = (data.get("tool_input") or {}).get("file_path") or ""
+    raiz = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    try:
+        rel = os.path.relpath(os.path.normpath(os.path.join(raiz, alvo)), raiz)
+    except ValueError:
+        return False
+    return rel.replace(os.sep, "/") == CAMINHO
+
+
+def texto_resultante(data, target_file):
     """O arquivo como ficaria depois da escrita. None quando o Edit não casa — ele falha sozinho."""
     ti = data.get("tool_input") or {}
     if data.get("tool_name") == "Write":
@@ -43,10 +66,19 @@ def texto_resultante(data):
 
 
 def main() -> None:
-    data = read_input()
-    if not is_write_tool(data) or rel_path(data) != art.CAMINHO:
+    data = entrada()
+    if not e_o_artefato(data):
         sys.exit(0)
-    texto = texto_resultante(data)
+
+    sys.path.insert(0, AQUI)
+    for candidato in (os.path.join(AQUI, "..", "implantacao"), os.path.join(AQUI, "..")):
+        if os.path.exists(os.path.join(candidato, "artefato.py")):
+            sys.path.insert(0, os.path.abspath(candidato))
+            break
+    from _kit_compat import block, config, target_file  # noqa: E402  (a _hooklib do repo, com o que faltar)
+    import artefato as art  # noqa: E402
+
+    texto = texto_resultante(data, target_file)
     if texto is None:
         sys.exit(0)
     dono = config().get("dono") or "o dono do repositório"
@@ -65,5 +97,23 @@ def main() -> None:
     sys.exit(0)
 
 
+def falhar_fechado(exc: BaseException) -> None:
+    if not e_o_artefato(entrada()):
+        print(f"[implantacao] aviso — check-implantacao quebrou fora do artefato ({type(exc).__name__}: {exc})",
+              file=sys.stderr)
+        sys.exit(0)
+    print(f"\n[implantacao] BLOQUEADO — o check-implantacao quebrou ao julgar {CAMINHO}\n", file=sys.stderr)
+    print(f"  • {type(exc).__name__}: {exc}", file=sys.stderr)
+    print("\nComo corrigir:\nA escrita do artefato fica recusada até o hook voltar a julgar (falha fechado). Confira que "
+          "`.claude/hooks/_kit_compat.py` e `.claude/implantacao/artefato.py` estão instalados e importam "
+          "(`task implantacao:test`); a correção do hook volta para o kit, com caso na suíte.\n", file=sys.stderr)
+    sys.exit(2)
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as erro:  # noqa: BLE001 — falhar fechado é o ponto
+        falhar_fechado(erro)

@@ -273,7 +273,8 @@ class Railway:
                                      "Reverter só para um deploy que `task implantacao:status` lista para este serviço. "
                                      "Nenhuma mutação recebe id de fora do lock-in (desenho 0005).")
         else:
-            atual = next((i for i, d in enumerate(lista) if d["status"] == "SUCCESS"), None)
+            # o no ar é o mesmo de `_no_ar`/`status`: SUCCESS ou SLEEPING (serviço dormindo continua no ar)
+            atual = next((i for i, d in enumerate(lista) if d["status"] in NO_AR), None)
             alvo = next((d for d in lista[(atual or 0) + 1:] if d["pode_reverter"]), None) if atual is not None else None
             if alvo is None:
                 raise ErroProvedor("não há deploy anterior que o Railway aceite reverter (canRollback)")

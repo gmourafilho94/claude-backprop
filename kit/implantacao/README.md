@@ -11,19 +11,60 @@ o que se protege é o **valor** do segredo — o agente gera e referencia, sem n
 
 | Arquivo | Vai para | O que é |
 |---|---|---|
-| `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro |
-| `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml`; classifica segredos a partir do `env.yml` |
-| `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 85 casos, sem rede e sem credencial |
-| `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado) |
-| `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta |
-| `hooks/_kit_compat.py` | `.claude/hooks/` | A ponte para a `_hooklib` do repositório: usa o que ela tem e completa o que falta — o guard nunca cai por biblioteca antiga |
+| `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro (com o SHA e se a árvore estava limpa) |
+| `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml` (forma errada vira problema, nunca exceção); classifica segredos a partir do `env.yml` |
+| `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa (o `publicar` imprime o comando) |
+| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 117 casos, sem rede e sem credencial |
+| `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado); se quebrar, recusa (falha fechado) |
+| `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta; recusa ler segredo (0007), apagar volume do Docker e alias que esconde push. Lê o comando como o shell: desembrulha `bash -c`, `eval`, `timeout`, `xargs`, `sudo`…; mensagem de commit, `echo` e padrão do `grep` são texto |
+| `hooks/_kit_compat.py` | `.claude/hooks/` | A ponte para a `_hooklib` do repositório: usa o que ela tem e completa o que falta ou quebra — o guard nunca cai por biblioteca antiga. E a regra do destino protegido, a mesma no guard e no `publicar` |
 | `hooks/_hooklib.py` | — (não copiar) | Cópia da frota só para a suíte rodar aqui |
 | `modelo/implantacao.yml` | `docs/artifacts/` | O artefato comentado |
 | `modelo/Taskfile.yml` | `.claude/implantacao/Taskfile.yml` | Os verbos como `task implantacao:<verbo>` |
 | `modelo/devops.md` | `.claude/agents/` | O agente dono da implantação |
 
 Rodar aqui: `task kit:test`.
+
+### Códigos de saída
+
+O adaptador sai com 0 (ok), 1 (falha: provedor, verificação vermelha, erro inesperado), 2 (recusado pela
+política) ou 3 (passo manual). O `task` troca todo código diferente de 0 por 201 — só `task -x` passa o código
+adiante, e no task 3.51 nenhuma opção do Taskfile ou do `.taskrc.yml` faz isso. Então: **use
+`task -x implantacao:<verbo>`** quando o código importa (script, CI), e leia a última linha do adaptador, que
+diz a classe em qualquer caso: `[implantacao] resultado: OK | FALHA | RECUSADO | PASSO MANUAL (saída N)`.
+
+### O que o guard lê, e o que não lê
+
+Cada comando simples (`&&`, `;`, `|`, subshell, `$( )`, crase, heredoc) é julgado por si, depois de
+desembrulhado: `bash|sh|zsh|dash|ksh -c "…"`, `eval` e `env -S` têm a string lida como comando (até 6 níveis;
+mais fundo, recusa), e `timeout`, `xargs`, `nice`, `nohup`, `stdbuf`, `time`, `command`, `exec`, `sudo` e `env`
+saem da frente. Vale para o CLI do Railway, o `git push` (julgado pelo destino) e os `comandos_bloqueados` do
+config. É texto, e não comando: toda `-m`/`--message` do `git commit|tag|merge|stash|notes`, título e corpo do
+`gh pr|issue|release`, o heredoc lido por `git`/`gh`, `$(cat <<'EOF' … EOF)`, e — quando a saída vai para a
+tela ou para `grep`/`head`/`wc`… — o que `echo`/`printf` imprimem, o padrão do `grep`/`rg` e o heredoc do `cat`.
+Heredoc sem aspas (`<<EOF`) expande: `$( )` dentro dele é julgado. Comando que o leitor não consegue ler (aspas
+sem fechar) volta para o julgamento antigo, por texto. **Não lê:** script em arquivo (`bash x.sh`), comando
+montado em variável (`$CMD`), `find -exec`, e o CLI do Railway dentro de `ssh`/`docker exec`.
+
+Além do push e do Railway, a base do guard recusa:
+
+- **Leitura de segredo (desenho 0007):** qualquer comando que leia `.env`/`.env.*` (menos `.env.example`,
+  `.env.sample`, `.env.template`), o cofre `~/.config/claude-implantacao/` ou `/proc/<pid>/environ` — `cat`,
+  `less`, `head`, `grep`, `sed -n`, `awk`, `cp`, `base64`, `xxd`, `diff`, `curl -d @.env`, `git show HEAD:.env`,
+  `< .env`, e o `cd` para dentro do cofre; a expansão de variável `RAILWAY_TOKEN*` ou `*_TOKEN_*` em qualquer lugar
+  (`echo $X`, `"${X}"`, heredoc sem aspas, mensagem de commit entre aspas duplas); `printenv` dela; `env`,
+  `printenv`, `set`, `export -p` e `declare -p` sem argumento (despejam tudo); e `source .env` seguido de
+  impressão. Passa: `task implantacao:*` (o adaptador lê a credencial sem mostrá-la), o que só vê metadado (`ls`,
+  `test -f`, `[ -f ]`, `stat`, `chmod`), escrever o `.env` (`cp .env.example .env`, `>> .env`, `sed -i`, `task
+  env:init`) e `source .env` que só carrega (`source .env && npm run dev`). Não lê: `grep -r` sem caminho (lê o
+  `.env` da árvore sem nomeá-lo), glob que não começa por `.env` (`cat .e*`), variável secreta com outro nome.
+- **Volume do Docker:** `docker volume rm|remove|prune`, `docker system prune` (qualquer opção) e `docker compose
+  down -v|--volumes` — os volumes guardam o banco local de todos os produtos. O caminho é o `task limpar` do
+  repositório, no escopo do projeto compose dele (roda dentro do `task`, que o guard não vê). `docker compose down`
+  sem `-v` passa.
+- **Alias do git que esconde push:** `git -c alias.<x>=push …` (ou `'!git push …'`), `git config [--global]
+  alias.<x> push` (ou `'!…push…'`, também `git config set`), e o uso de `git <x>` quando o `git config
+  --get-regexp ^alias\.` do diretório diz que `<x>` é push (inclusive alias de alias e `git -C <dir>`).
 
 ## Instalar num repositório
 
@@ -34,7 +75,9 @@ ficha `em-execucao`:
 1. **Copiar** `adaptador.py`, `artefato.py`, `provedores/`, `tests/` e o `modelo/Taskfile.yml` para
    `.claude/implantacao/`; `hooks/check-implantacao.py`, `hooks/_kit_compat.py` e
    `hooks/guard-dangerous-commands.py` para `.claude/hooks/`. **Não** copiar `_hooklib.py`: o repositório
-   tem a dele, e o `_kit_compat` completa o que faltar.
+   tem a dele, e o `_kit_compat` completa o que faltar. O `_kit_compat.py` é obrigatório também para o
+   adaptador: o `publicar` usa dele a regra do branch protegido (a mesma do guard) e, sem ele, recusa.
+   Instalação anterior a 2026-09-28 (o fasthub_resultados) não tem o `_kit_compat.py`: na atualização, ele entra.
 2. **O guard antigo tem regras próprias?** Compare com o guard de base da frota
    (`git -C ~/repositories/fasthub_resultados show 9a82aec^:.claude/hooks/guard-dangerous-commands.py`).
    Toda regra que o repositório acrescentou no código (Mongo remoto, `prisma migrate`, `dropDatabase`,
@@ -43,8 +86,10 @@ ficha `em-execucao`:
 3. **`config.json`** dos hooks (crie se não existir, com `nome` e `dono`): `"push": {"protegidos": ["main"]}`
    (aceita padrão: `"release/*"`). Sem isso o guard novo fica no modo antigo (nenhum push) — de propósito.
 4. **Critério de pronto do guard:** a suíte de hooks do repositório (`task hooks:test`) **continua verde**.
-   Só os casos de push mudam, e de propósito: push fora da `main` passa a ser permitido; ajuste esses casos
-   e acrescente um que prove que a `main` continua recusada.
+   Só os casos de push mudam, e de propósito: push fora da `main` passa a ser permitido — inclusive embrulhado
+   (`bash -c "git push origin stage"`), que agora é lido e julgado pelo destino; ajuste esses casos e acrescente
+   um que prove que a `main` continua recusada. Caso da suíte do repositório que esperava bloqueio de texto
+   (`echo "git push"`, `grep "railway up"`, mensagem de commit) passa a ser permitido, também de propósito.
 5. **Taskfile** da raiz: `includes: { implantacao: ./.claude/implantacao/Taskfile.yml }`, e
    `task implantacao:test` dentro do `hooks:test`. Sem tarefa de verificação (`check`/`verificar`), crie
    uma `check` (lint, tipos, unidade, `hooks:test`) — é ela que o `publicar` roda.
@@ -53,11 +98,36 @@ ficha `em-execucao`:
    `Bash(git push origin main*)`, `Bash(git push origin HEAD:main*)`. No `allow`, `Bash(git push origin *)`.
    O `autoMode` ganha: "stage é operado pelo `task implantacao:*` dentro da autonomia do artefato; produção e a
    `main` são do humano".
+
+   **Segredo fora das ferramentas de arquivo (desenho 0007).** O guard só vê a `Bash`; `Read`, `Grep` e `Glob`
+   se fecham no `deny`, nesta ordem (a negação `!` só abre exceção nas regras listadas **antes** dela, no mesmo
+   arquivo):
+
+   ```json
+   "deny": [
+     "Read(./.env)",
+     "Read(./.env.*)",
+     "Read(**/.env)",
+     "Read(**/.env.*)",
+     "Read(!.env.example)",
+     "Read(!.env.sample)",
+     "Read(!.env.template)",
+     "Read(~/.config/claude-implantacao/**)"
+   ]
+   ```
+
+   Não existe `Grep(caminho)` nem `Glob(caminho)`: o Claude Code aceita a regra, nunca a consulta e avisa no
+   início da sessão. Quem fecha o `Grep` e o `Glob` é a própria regra de `Read` ("best-effort", diz a
+   documentação — também para `@arquivo` no prompt). `allow` não abre exceção em `deny`; só o `!`. Se a versão
+   do Claude Code do repositório não aplicar a negação, o `.env.example` fica negado ao `Read` e se lê pela `Bash`
+   (`cat .env.example`, que o guard deixa passar).
 7. **`docs/artifacts/implantacao.yml`** a partir do modelo: serviços com `saude` e `env` (banco com
    `tipo: banco`), `stage` em **`observar`**, `producao` em `nenhuma`. **O nome da credencial segue o projeto e o
    ambiente do provedor, não o repositório** (`RAILWAY_TOKEN_<PROJETO>_<AMBIENTE>`, ex.:
    `RAILWAY_TOKEN_UNIFAST_STAGE`): todos os repositórios do mesmo projeto usam o mesmo token — quem separa um
    produto do outro é o lock-in (0005). O stage só sobe para `operar` depois do lock-in (primeiro uso, abaixo).
+   Com algum ambiente em `operar`, `verificacao:` (ex.: `task check`) é obrigatória — sem ela o artefato não
+   vale e o `publicar` recusa.
 8. **`env.yml`**: se não existir, crie a partir do `.env.example`. Toda variável que vai para o provedor com
    `segredo: sim|não` **explícito** (sem marca, o `definir` recusa); segredo cujo valor é escolhido pelo produto
    (chave HMAC, segredo de sessão) com `gerado: sim` só se o dono concordar. As marcas são propostas no commit

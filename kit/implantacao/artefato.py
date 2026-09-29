@@ -28,29 +28,31 @@ UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 
 class ArtefatoInvalido(Exception):
-    def __init__(self, problemas):
+    """Os problemas de um arquivo declarado — `caminho` diz QUAL (o implantacao.yml ou o env.yml apontado)."""
+
+    def __init__(self, problemas, caminho: str = CAMINHO):
         super().__init__("; ".join(problemas))
-        self.problemas = problemas
+        self.problemas, self.caminho = problemas, caminho
 
 
-def ler_yaml(texto: str):
+def ler_yaml(texto: str, caminho: str = CAMINHO):
     if yaml is None:
-        raise ArtefatoInvalido(["PyYAML não está instalado (pip install pyyaml)"])
+        raise ArtefatoInvalido(["PyYAML não está instalado (pip install pyyaml)"], caminho)
     try:
         return yaml.safe_load(texto) or {}
     except yaml.YAMLError as exc:
-        raise ArtefatoInvalido([f"YAML inválido: {exc}"])
+        raise ArtefatoInvalido([f"YAML inválido: {exc}"], caminho)
 
 
 def carregar(raiz: str, caminho: str = CAMINHO, exigir_lock_in: bool = True) -> dict:
     alvo = os.path.join(raiz, caminho)
     if not os.path.exists(alvo):
-        raise ArtefatoInvalido([f"{caminho} não existe — a implantação deste repositório não foi declarada"])
+        raise ArtefatoInvalido([f"{caminho} não existe — a implantação deste repositório não foi declarada"], caminho)
     with open(alvo, encoding="utf-8") as fh:
-        dados = ler_yaml(fh.read())
+        dados = ler_yaml(fh.read(), caminho)
     problemas = validar(dados, exigir_lock_in)
     if problemas:
-        raise ArtefatoInvalido(problemas)
+        raise ArtefatoInvalido(problemas, caminho)
     return dados
 
 
@@ -62,8 +64,19 @@ def tipo_do_servico(cfg) -> str:
     return (cfg or {}).get("tipo", "aplicacao") if isinstance(cfg, dict) else "aplicacao"
 
 
+def _mapa(valor) -> dict:
+    return valor if isinstance(valor, dict) else {}
+
+
+def _nao_e_mapa(cfg: dict, chaves, onde: str) -> list:
+    """As chaves presentes em `cfg` que deviam ser mapa e não são."""
+    return [f"{onde}: `{k}` precisa ser um mapa" for k in chaves if k in cfg and cfg[k] is not None
+            and not isinstance(cfg[k], dict)]
+
+
 def validar(dados, exigir_lock_in: bool = True) -> list:
-    """Os problemas do artefato, em frases. Lista vazia = válido.
+    """Os problemas do artefato, em frases. Lista vazia = válido. Nunca levanta exceção: forma
+    errada em qualquer lugar vira problema listado (o hook que chama isto não pode quebrar).
 
     `exigir_lock_in=False` só para o `descobrir`: é ele que mostra os ids que o lock-in fixa.
     """
@@ -71,18 +84,23 @@ def validar(dados, exigir_lock_in: bool = True) -> list:
         return ["o artefato não é um mapa YAML"]
     p = []
     provedor = dados.get("provedor")
-    if provedor not in PROVEDORES:
+    if not isinstance(provedor, str) or provedor not in PROVEDORES:
         p.append(f"provedor `{provedor}` desconhecido — use um de {PROVEDORES}")
 
     servicos = dados.get("servicos") or {}
-    if provedor not in ("nenhum", "a-definir") and not isinstance(servicos, dict):
+    if not isinstance(servicos, dict):
         p.append("`servicos` precisa ser um mapa nome → configuração")
         servicos = {}
     for chave, cfg in servicos.items():
         if not isinstance(cfg, dict):
             p.append(f"serviço `{chave}` não é um mapa")
-        elif tipo_do_servico(cfg) not in TIPOS_SERVICO:
+            continue
+        if not isinstance(cfg.get("tipo", "aplicacao"), str) or tipo_do_servico(cfg) not in TIPOS_SERVICO:
             p.append(f"serviço `{chave}`: tipo `{cfg.get('tipo')}` desconhecido — use um de {TIPOS_SERVICO}")
+        p.extend(_nao_e_mapa(cfg, ("railway", "env"), f"serviço `{chave}`"))
+        arquivo = _mapa(cfg.get("env")).get("arquivo")
+        if arquivo is not None and not isinstance(arquivo, str):
+            p.append(f"serviço `{chave}`: `env.arquivo` é o caminho do env.yml")
 
     ambientes = dados.get("ambientes") or {}
     if not isinstance(ambientes, dict):
@@ -91,7 +109,13 @@ def validar(dados, exigir_lock_in: bool = True) -> list:
         if not isinstance(amb, dict):
             p.append(f"ambiente `{nome}` não é um mapa")
             continue
+        p.extend(_nao_e_mapa(amb, ("railway", "urls"), f"ambiente `{nome}`"))
         tipo, autonomia = amb.get("tipo"), amb.get("autonomia", "nenhuma")
+        if not isinstance(tipo, str):
+            tipo = repr(tipo)
+        if not isinstance(autonomia, str):
+            p.append(f"ambiente `{nome}`: autonomia `{autonomia}` desconhecida — use uma de {NIVEIS}")
+            continue
         if tipo not in TIPOS:
             p.append(f"ambiente `{nome}`: tipo `{tipo}` desconhecido — use um de {TIPOS}")
         if autonomia not in NIVEIS:
@@ -134,11 +158,15 @@ def validar(dados, exigir_lock_in: bool = True) -> list:
             if not isinstance(origem, dict) or not isinstance(origem.get("branch"), str):
                 p.append(f"ambiente `{nome}`: `operar` exige `origem.branch` (o branch que o provedor constrói)")
 
-    opera = any(isinstance(a, dict) and a.get("autonomia") in NIVEIS and nivel(a["autonomia"]) >= nivel("operar")
-                for a in ambientes.values())
+    opera = [n for n, a in ambientes.items() if isinstance(a, dict) and isinstance(a.get("autonomia"), str)
+             and a["autonomia"] in NIVEIS and nivel(a["autonomia"]) >= nivel("operar")]
+    verificacao = dados.get("verificacao")
+    if opera and not (isinstance(verificacao, str) and verificacao.strip()):
+        p.append(f"`verificacao` é obrigatória com `operar` ({', '.join(map(str, opera))}): é o comando que precisa "
+                 "estar verde antes do `publicar` — ex.: `verificacao: task check` (desenho 0004, decisão 4)")
     if exigir_lock_in and provedor == "railway" and opera:
         for chave, cfg in servicos.items():
-            sid = ((cfg or {}).get("railway") or {}).get("servico_id") if isinstance(cfg, dict) else None
+            sid = _mapa(_mapa(cfg).get("railway")).get("servico_id")
             if not isinstance(sid, str) or not UUID.fullmatch(sid):
                 p.append(f"serviço `{chave}`: com `operar`, o lock-in é obrigatório — `railway.servico_id` com o id "
                          "que o `descobrir` mostra, fixado pelo dono do repositório (desenho 0005)")
@@ -194,12 +222,17 @@ class Segredos:
     def __init__(self, raiz: str, servico_cfg: dict):
         self.exatos, self.modelos, self.gerados, self.modelos_gerados = {}, [], set(), []
         self.obrigatorias = set()  # só `obrigatoria: sim` explícito; "com as outras", "só sem emulador" não contam
-        env = (servico_cfg or {}).get("env") or {}
-        arquivo = env.get("arquivo") if isinstance(env, dict) else None
+        env = _mapa(_mapa(servico_cfg).get("env"))
+        arquivo = env.get("arquivo")
         if not arquivo:
             return
-        with open(os.path.join(raiz, arquivo), encoding="utf-8") as fh:
-            dados = ler_yaml(fh.read())
+        try:
+            with open(os.path.join(raiz, arquivo), encoding="utf-8") as fh:
+                texto = fh.read()
+        except OSError as exc:
+            raise ArtefatoInvalido([f"{arquivo} não pôde ser lido ({exc.strerror or exc}) — é o env.yml que "
+                                    f"`servicos.<serviço>.env.arquivo` aponta em {CAMINHO}"], arquivo)
+        dados = ler_yaml(texto, arquivo)
         secao = env.get("secao")
         if secao:
             dados = dados.get(secao) if isinstance(dados, dict) else None

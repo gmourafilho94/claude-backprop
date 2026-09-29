@@ -13,13 +13,17 @@ Antes de qualquer chamada ao provedor, a política:
   6. o VALOR de segredo nunca entra no contexto do agente — nem no comando, nem na saída, nem no
      registro. O adaptador pode gerar (`gerar-segredo`) e referenciar (`referenciar`); o que vem do
      usuário ou de terceiro é do dono, no painel (desenho 0006).
-Toda chamada — permitida, recusada ou com erro — vai para `.implantacao/registro.jsonl`, fora do git.
+Toda chamada — permitida, recusada ou com erro — vai para `.implantacao/registro.jsonl`, fora do git,
+com o SHA e se a árvore estava limpa.
 
-Saída: 0 ok · 1 erro do provedor ou verificação vermelha · 2 recusado pela política · 3 passo manual.
+Saída: 0 ok · 1 erro do provedor, verificação vermelha ou erro inesperado · 2 recusado pela política ·
+3 passo manual. A última linha (stderr) diz a classe — `resultado: OK | FALHA | RECUSADO | PASSO MANUAL` —
+porque o `task` troca todo código diferente de 0 por 201 (a não ser com `task -x`).
 """
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
 import os
 import re
@@ -27,6 +31,7 @@ import secrets
 import subprocess
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.request
 
@@ -47,6 +52,37 @@ VERBOS = {
 REFERENCIA = re.compile(r"^([^.{}$\s][^.{}$]*)\.([A-Z][A-Z0-9_]*)$")  # servico.VARIAVEL
 FASE_2 = ("ambiente-criar", "ambiente-destruir")
 PASTA_CREDENCIAIS = os.path.expanduser("~/.config/claude-implantacao")
+CLASSES = {0: "OK", 1: "FALHA", 2: "RECUSADO", 3: "PASSO MANUAL"}
+GERADO = "«gerado»"          # o que aparece no lugar do valor de um segredo gerado, se algum texto o trouxer
+ALFABETO_DO_TOKEN = re.compile(r"[A-Za-z0-9_-]{8,}")   # secrets.token_urlsafe
+_REGRA_DO_PUSH = None
+
+
+def regra_do_push():
+    """`destino_protegido` do `_kit_compat.py` dos hooks — a MESMA regra que o guard usa no `git push`.
+
+    No kit: `hooks/` ao lado; instalado: `.claude/hooks/`. Sem ela, o `publicar` recusa (nunca adivinha).
+    """
+    global _REGRA_DO_PUSH
+    if _REGRA_DO_PUSH is None:
+        for pasta in (os.path.join(AQUI, "hooks"), os.path.join(AQUI, "..", "hooks")):
+            caminho = os.path.join(pasta, "_kit_compat.py")
+            if not os.path.exists(caminho):
+                continue
+            try:
+                spec = importlib.util.spec_from_file_location("_kit_compat_da_implantacao", caminho)
+                modulo = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(modulo)
+                _REGRA_DO_PUSH = modulo.destino_protegido
+            except Exception as exc:
+                raise Recusa("a regra do push protegido não carregou", [f"{caminho}: {type(exc).__name__}: {exc}"],
+                             "Reinstale `hooks/_kit_compat.py` do kit em `.claude/hooks/` (README do kit, passo 1).")
+            break
+        else:
+            raise Recusa("a regra do push protegido não foi achada", ["hooks/_kit_compat.py não está ao lado"],
+                         "Instale `hooks/_kit_compat.py` do kit em `.claude/hooks/` (README do kit, passo 1): é a "
+                         "mesma regra que o guard usa para julgar o push.")
+    return _REGRA_DO_PUSH
 
 # O último deploy nem sempre é o que está no ar: o Railway PULA deploy (SKIPPED — Watch Paths sem
 # mudança, ou CI vermelho com Wait for CI) e deploy que FALHA não substitui o anterior. Medido no
@@ -85,10 +121,36 @@ class Adaptador:
         self.fabrica = fabrica or self._fabrica_padrao
         self.out, self.err = saida or sys.stdout, erro or sys.stderr
         self.reg = {}
+        self._segredos = []   # valores gerados nesta chamada: nenhum texto que sai daqui os leva
 
     # ---------- utilidades ----------
+    def limpo(self, texto) -> str:
+        """O texto sem nenhum valor gerado nesta chamada — nem inteiro, nem pedaço cortado na borda.
+
+        Um provedor pode ecoar a entrada numa mensagem de erro e cortá-la (o Railway corta em 300
+        caracteres): um pedaço de 8+ caracteres do valor, no começo ou no fim de uma sequência, também sai.
+        """
+        texto = str(texto)
+        for valor in self._segredos:
+            texto = texto.replace(valor, GERADO)
+
+            def trocar(m, valor=valor):
+                seq = m.group(0)
+                for k in range(min(len(seq), len(valor)), 7, -1):
+                    if seq.endswith(valor[:k]):
+                        return seq[:-k] + GERADO
+                    if seq.startswith(valor[-k:]):
+                        return GERADO + seq[k:]
+                return GERADO if seq in valor else seq
+
+            texto = ALFABETO_DO_TOKEN.sub(trocar, texto)
+        return texto
+
     def p(self, texto=""):
-        print(texto, file=self.out)
+        print(self.limpo(texto), file=self.out)
+
+    def e(self, texto=""):
+        print(self.limpo(texto), file=self.err)
 
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.raiz, capture_output=True, text=True)
@@ -96,6 +158,11 @@ class Adaptador:
     def _sha(self, ref="HEAD"):
         r = self.git("rev-parse", ref)
         return r.stdout.strip() if r.returncode == 0 else None
+
+    def _sujos(self):
+        """As linhas do `git status --porcelain`, ou None fora de um repositório git."""
+        r = self.git("status", "--porcelain")
+        return [l for l in r.stdout.splitlines() if l.strip()] if r.returncode == 0 else None
 
     def _protegidos(self):
         caminho = os.environ.get("CLAUDE_HOOKS_CONFIG") or os.path.join(self.raiz, ".claude", "hooks", "config.json")
@@ -129,9 +196,9 @@ class Adaptador:
                 with open(ignora, "w", encoding="utf-8") as fh:
                     fh.write("# o registro do adaptador (desenho 0004) — fica fora do git; o coletor lê daqui\n*\n")
             with open(os.path.join(pasta, "registro.jsonl"), "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(self.reg, ensure_ascii=False) + "\n")
+                fh.write(self.limpo(json.dumps(self.reg, ensure_ascii=False)) + "\n")
         except OSError as exc:
-            print(f"[implantacao] aviso — não consegui registrar: {exc}", file=self.err)
+            self.e(f"[implantacao] aviso — não consegui registrar: {exc}")
 
     # ---------- entrada ----------
     @staticmethod
@@ -152,40 +219,71 @@ class Adaptador:
         return ap
 
     def executar(self, argv) -> int:
-        args = self._parser().parse_args(argv)
+        try:
+            args = self._parser().parse_args(argv)
+        except SystemExit as saida:
+            if saida.code in (0, None):
+                raise   # --help
+            self._classe(2)
+            return 2
         servico = next((x for x in args.resto if "=" not in x), None)
+        self._segredos = []
+        sujos = self._sujos()
         self.reg = {"quando": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                     "repo": os.path.basename(os.path.abspath(self.raiz)), "ambiente": args.ambiente,
-                    "verbo": args.verbo, "servico": servico, "sha": self._sha()}
+                    "verbo": args.verbo, "servico": servico, "sha": self._sha(),
+                    "arvore_limpa": None if sujos is None else not sujos}
         try:
             rc = self._executar(args, servico)
             self.reg.setdefault("resultado", "ok" if rc == 0 else "falhou")
-            return rc
         except (Recusa, RecusaProvedor) as r:
             self._recusa(r.titulo, r.detalhes, r.como)
-            return 2
+            rc = 2
         except art.ArtefatoInvalido as e:
-            self._recusa("o artefato de implantação não vale", e.problemas,
-                         f"Corrija {art.CAMINHO}. Provedor e autonomia são decisões do Gabriel; o formato está no "
-                         "modelo do kit (kit/implantacao/modelo/implantacao.yml).")
-            return 2
+            if e.caminho == art.CAMINHO:
+                self._recusa("o artefato de implantação não vale", e.problemas,
+                             f"Corrija {art.CAMINHO}. Provedor e autonomia são decisões do Gabriel; o formato está no "
+                             "modelo do kit (kit/implantacao/modelo/implantacao.yml).")
+            else:
+                self._recusa(f"o env.yml apontado não vale: {e.caminho}", e.problemas,
+                             f"Corrija {e.caminho} — ou o `servicos.<serviço>.env.arquivo` que o aponta em {art.CAMINHO}. "
+                             "É dele que sai se cada variável é segredo; sem ele, nenhum verbo de variável roda.")
+            rc = 2
         except PassoManual as m:
             self.reg["resultado"] = "manual"
             self.p(f"Passo manual: {m}")
-            return 3
+            rc = 3
         except ErroProvedor as e:
-            self.reg["resultado"], self.reg["detalhe"] = "erro", str(e)[:300]
-            print(f"[implantacao] erro — {e}", file=self.err)
-            return 1
+            self.reg["resultado"], self.reg["detalhe"] = "erro", self.limpo(e)[:300]
+            self.e(f"[implantacao] erro — {e}")
+            rc = 1
+        except Exception as e:  # o inesperado: mensagem curta, o lugar, e o registro — nunca traceback na tela
+            quadro = traceback.extract_tb(e.__traceback__)[-1]
+            self.reg["resultado"] = "erro"
+            self.reg["detalhe"] = self.limpo(f"{type(e).__name__}: {e}")[:300]
+            self.e(f"[implantacao] erro inesperado — {type(e).__name__}: {e} "
+                   f"(em {os.path.basename(quadro.filename)}:{quadro.lineno}). Isto é defeito do adaptador: "
+                   "a correção volta para o kit, com caso na suíte.")
+            rc = 1
         finally:
             self._registrar()
+        self._classe(rc)
+        return rc
+
+    def _classe(self, rc):
+        """A última linha: a classe do resultado, que o `task` esconde atrás do 201."""
+        try:
+            self.out.flush()
+        except (AttributeError, ValueError, OSError):
+            pass
+        self.e(f"[implantacao] resultado: {CLASSES.get(rc, 'FALHA')} (saída {rc})")
 
     def _recusa(self, titulo, detalhes, como):
-        self.reg["resultado"], self.reg["detalhe"] = "recusado", titulo
-        print(f"\n[implantacao] RECUSADO — {titulo}\n", file=self.err)
+        self.reg["resultado"], self.reg["detalhe"] = "recusado", self.limpo(titulo)
+        self.e(f"\n[implantacao] RECUSADO — {titulo}\n")
         for d in detalhes:
-            print(f"  • {d}", file=self.err)
-        print(f"\nComo corrigir:\n{como}\n", file=self.err)
+            self.e(f"  • {d}")
+        self.e(f"\nComo corrigir:\n{como}\n")
 
     # ---------- a política ----------
     def _executar(self, args, servico) -> int:
@@ -459,23 +557,33 @@ class Adaptador:
             raise Recusa("este repositório ainda não liberou push", [".claude/hooks/config.json sem `push.protegidos`"],
                          "O guard está no modo antigo (nenhum push). Liberar push fora da `main` é parte da instalação "
                          "do desenho 0004: `\"push\": {\"protegidos\": [\"main\"]}` no config.json, com o guard novo.")
-        if dst in protegidos:
-            raise Recusa(f"`{dst}` é branch protegido", [f"ambiente `{nome}`: origem.branch = {dst}"],
-                         "A `main` é do humano (desenho 0004, decisão 1).")
-        sujos = [l for l in self.git("status", "--porcelain").stdout.splitlines() if l.strip()]
+        if regra_do_push()(dst, protegidos):
+            raise Recusa(f"`{dst}` é branch protegido", [f"ambiente `{nome}`: origem.branch = {dst}",
+                                                          f"push.protegidos: {protegidos}"],
+                         "A `main` é do humano (desenho 0004, decisão 1). A regra é a mesma do guard: nome exato ou "
+                         "padrão (`release/*`).")
+        sujos = self._sujos()
+        if sujos is None:
+            raise Recusa("não é um repositório git", [self.raiz], "Publicar é push do commit: rode dentro do repositório.")
         if sujos:
             raise Recusa("a árvore não está limpa", sujos[:15],
                          "Commite antes: publicar sobe o que está no commit, e o registro guarda o SHA.")
         verificacao = dados.get("verificacao")
-        if verificacao:
-            self.p(f"verificação: {verificacao}")
-            r = subprocess.run(verificacao, shell=True, cwd=self.raiz, capture_output=True, text=True)
-            if r.returncode != 0:
-                self.reg["resultado"], self.reg["detalhe"] = "verificacao-vermelha", verificacao
-                self.p((r.stdout + r.stderr)[-3000:])
-                self.p(f"✗ verificação vermelha — nada foi publicado")
-                return 1
+        if not (isinstance(verificacao, str) and verificacao.strip()):
+            raise Recusa("sem `verificacao` declarada, nada é publicado", [f"{art.CAMINHO}: `verificacao` ausente ou vazia"],
+                         "Declare `verificacao: task check` (lint, tipos, unidade, hooks:test) no artefato: publicar é "
+                         "com a árvore limpa e a verificação verde (desenho 0004, decisão 4).")
+        self.p(f"verificação: {verificacao}")
+        r = subprocess.run(verificacao, shell=True, cwd=self.raiz, capture_output=True, text=True)
+        if r.returncode != 0:
+            self.reg["resultado"], self.reg["detalhe"] = "verificacao-vermelha", verificacao
+            self.p((r.stdout + r.stderr)[-3000:])
+            self.p(f"✗ verificação vermelha — nada foi publicado")
+            return 1
         sha = self._sha()
+        if dados.get("provedor") == "manual":
+            raise PassoManual(f"publicar {sha[:10]} em origin/{dst} é passo de pessoa (provedor manual) — árvore limpa "
+                              f"e verificação verde; o comando: git push origin HEAD:refs/heads/{dst}")
         r = self.git("push", "origin", f"HEAD:refs/heads/{dst}")
         if r.returncode != 0:
             self.reg["resultado"], self.reg["detalhe"] = "push-recusado", r.stderr.strip()[-300:]
@@ -572,7 +680,9 @@ class Adaptador:
             raise Recusa(f"`{nome}` já existe em `{s}`", [],
                          "Gerar de novo troca o valor e quebra quem usa o atual (o outro lado de um par, as sessões). "
                          "Se é rotação de verdade: --rotacionar, e combine antes o outro lado.")
-        prov.definir(s, nome, secrets.token_urlsafe(48))  # o valor vive só nesta linha — nunca é impresso nem registrado
+        valor = secrets.token_urlsafe(48)
+        self._segredos.append(valor)   # daqui em diante, todo texto que sai (tela, erro, registro) passa sem ele
+        prov.definir(s, nome, valor)
         self.reg["detalhe"] = f"{'rotacionou' if args.rotacionar else 'gerou'} {nome}"
         self.p(f"✓ {s}: `{nome}` gerado e gravado sem redeploy. O valor não foi mostrado nem registrado.")
         self.p(f"  Sele no painel (a variável → Seal): até lá, a API devolve o valor a quem tem o token.")

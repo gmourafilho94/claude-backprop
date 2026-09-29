@@ -13,7 +13,7 @@ repositório**, com commit **lá** (regra 4). Levantamento lido do disco em 2026
 | fast_hub_front | limpa | sim, do `stage` (= `main`) | `fast_hub_front` | bloqueio incondicional das ferramentas do Mongo | **não tem** | `main` + PR | **não tem** |
 | LeadsHug | limpa (4 commits locais) | sim, stage desde 08-18, da **`main`** | `LeadsHug - API`, `LeadsHug - Web`, um Postgres | nada | **0 de 61 com `segredo:`** | `main` + PR | `check` |
 | caderno.familia | limpa (1 commit local) | serviço existe; da **`main`** | `caderno.familia`, um Postgres | nada | **não tem** | `main` + PR | `check` |
-| unifast_iam | **suja** (8 arquivos) | sim, do `stage` | `unifast-iam`, `keycloak-iam`, `postgres-iam`, `postgres-keycloak` | nada | 38/38 marcados | **não tem** | `verificar` (e2e pede Postgres) |
+| unifast_iam | limpa desde 2026-09-28 (os 8 arquivos em `9e7a8e1`..`e2b1d08`; os ADR-0009/0010 propostos esperam o commit) | sim, do `stage` | `unifast-iam`, `keycloak-iam`, `postgres-iam`, `postgres-keycloak` | nada | 38/38 marcados | **não tem** | `verificar` (e2e pede Postgres) |
 | gateway_unifast | limpa (1 local) | sim, do `stage` — **divergente** | `fasthub_core`, `Fasthub_Redis` | `prisma migrate`, compose prod, `dropDatabase`, `deleteMany({})`, Mongo remoto | 23/23 marcados | **não tem** | **não tem** |
 | jira-bitrix-sync | limpa (2 locais) | **ainda não** — nenhum serviço | — | nada | **não tem** | **não tem** | `verificar` |
 
@@ -30,7 +30,7 @@ em lock-in nenhum; `backoffice-unifast`, `Embed wpp Bitrix`, `MonitorNotes`, `Ce
 
 1. **Onda 1 — prontos:** fast_hub_front, LeadsHug e caderno.familia. Árvore limpa, implantam, e o guard
    troca sem perda (ou com uma regra a migrar). Podem rodar em paralelo — cada um na sua sessão.
-2. **Onda 1b — o unifast_iam**, assim que os 8 arquivos forem resolvidos (decisão 1).
+2. **Onda 1b — o unifast_iam.** Os 8 arquivos foram resolvidos em 2026-09-28 (decisão 1); falta o commit dos ADRs propostos.
 3. **Onda 2 — instala em `observar`, e `operar` espera decisão:** gateway_unifast (decisão 2) e
    jira-bitrix-sync (não há serviço para o lock-in até o Gabriel criá-lo).
 4. **Onda 3 — os que não implantam:** fast_api_data_processor e fasthub-stack, depois que as árvores
@@ -77,7 +77,7 @@ cd ~/repositories/<repo> && claude "Instale o kit/implantacao do claude-orchestr
 - **Verificação:** `check`. **CI:** acrescentar `stage`. **Agente `devops`:** criar.
 
 ### unifast_iam (onda 1b)
-- **Antes:** a árvore limpa (decisão 1).
+- **Antes:** a árvore limpa (decisão 1 — resolvida em 2026-09-28).
 - **Guard:** idêntico à base. **`deny`:** trocar o `Bash(git push*)` inteiro pelo conjunto do README.
 - **Serviços:** `unifast-iam` (raiz, saúde `/saude`, `env` seção `servico_de_dominio`), `keycloak-iam`
   (`keycloak/`, `/health/ready`, seção `emissor`), `postgres-iam` e `postgres-keycloak` (`tipo: banco`).
@@ -131,7 +131,10 @@ cd ~/repositories/<repo> && claude "Instale o kit/implantacao do claude-orchestr
 1. **unifast_iam — os 8 arquivos modificados** (`docker-compose.yml`, `env.yml`, runbook, contrato de
    convergência, `keycloak/`…). O `TODO.md` de lá diz que **são da sessão do Resultados**: uma sessão escreveu
    na working tree de outro repositório. Commitar lá (revisado) ou descartar — e isso é também um achado para o
-   framework (a regra "uma sessão por repositório" não tem trava).
+   framework (a regra "uma sessão por repositório" não tem trava). **Resolvida em 2026-09-28:** 6 eram da
+   sessão do Resultados, 1 do hotfix do `qa-tester` e 1 (o `TODO.md`) da própria sessão do IAM; nenhum
+   descartado, quatro commits no `stage` depois da aprovação do Gabriel (`9e7a8e1`, `d3d4734`, `34c2451`,
+   `e2b1d08`).
 2. **gateway_unifast — o stage.** O `origin/stage` tem um commit que a `main` não tem (`85a2ab9`, o
    `railway.json`), e a `main` tem a fase 1 do limite de taxa, que **não sobe antes da fase 2 (Cloudflare)**.
    Até decidir como o `stage` se reconcilia, o gateway fica em `observar`.
