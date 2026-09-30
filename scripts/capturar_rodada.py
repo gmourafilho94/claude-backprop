@@ -68,11 +68,15 @@ def bate(caminho, glob):
 def secao_confronto(corpo):
     m = re.search(r"^## Confronto\n(.*?)(?=^## |\Z)", corpo, re.S | re.M)
     s = m.group(1) if m else ""
-    pat = r"Veredito:?\**:?\s*\**\s*(CONFORME|DIVERGE)\b(?!\s*\|)"
-    veredito = re.search(pat, s)
-    preenchido = veredito is not None
+    # Aceita palavra entre «Veredito» e os dois-pontos («Veredito final:», «Veredito do re-confronto:»);
+    # o `(?!\s*\|)` segue barrando o exemplo do TEMPLATE, «CONFORME | DIVERGE».
+    pat = r"Veredito[^\n:*|]{0,30}:?\**:?\s*\**\s*(CONFORME|DIVERGE)\b(?!\s*\|)"
+    # O veredito que vale é o ÚLTIMO: um confronto que deu DIVERGE e um re-confronto que deu
+    # CONFORME ficam na mesma seção (M-0010 e M-0013 do Resultados).
+    vereditos = re.findall(pat, s)
+    preenchido = bool(vereditos)
     causas = re.findall(r"^\s*-\s*`([EIRD?])`", s, re.M) if preenchido else []
-    return preenchido, (veredito.group(1) if veredito else ""), causas
+    return preenchido, (vereditos[-1] if vereditos else ""), causas
 
 
 # ---------- git ----------

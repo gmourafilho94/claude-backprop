@@ -281,8 +281,12 @@ pode quebrar — o mesmo formato dos outros repos.
   - **`D` — a pergunta da mutação no gate.** Esquecida na M-0008 e na M-0009, e o classificador negou
     os mutantes. Feita da M-0010 em diante, e a mutação rodou inteira. Candidata a pergunta fixa do
     `/expectativa`.
-  - **O coletor lê o PRIMEIRO veredito da seção.** A M-0010 teve confronto (DIVERGE) e re-confronto
-    (CONFORME), e o `rodadas.csv` registrou DIVERGE. É item do 1b.
+  - **O coletor lia o PRIMEIRO veredito da seção. Corrigido em 2026-09-30.** A M-0010 e a M-0013
+    tiveram confronto (DIVERGE) e re-confronto (CONFORME), e o `rodadas.csv` registrou DIVERGE nas
+    duas.
+    - O coletor agora lê o último veredito, e aceita palavra entre «Veredito» e os dois-pontos, como em
+      «Veredito final:». Há caso na suíte.
+    - As duas linhas erradas saíram do csv, e as certas entraram.
   - **O `subagent-checklist.md`, que o `/expectativa` manda colar, não existe no Resultados.** A sessão
     montou o bloco a partir do CLAUDE.md. É item do kit (item 4).
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e

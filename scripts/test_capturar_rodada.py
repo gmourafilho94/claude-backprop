@@ -75,7 +75,8 @@ def commit_em(quando, msg):
 
 def ficha_fechada(mid, nome):
     rel = f"docs/mudancas/{nome}"
-    corpo = "---\nid: {mid}\norigem: pedido\nstatus: {st}\nexpectativa_commit: {exp}\narquivos:\n  - src/a.ts\ntestes:\n  - test/a.spec.ts\n---\n"
+    corpo = ("---\nid: {mid}\norigem: pedido\nstatus: {st}\nexpectativa_commit: {exp}\narquivos:\n  - src/a.ts\ntestes:\n"
+             "  - test/a.spec.ts\n---\n## Confronto\n### Veredito\n\n**DIVERGE** — um item\n\n### Re-confronto\n**Veredito final: CONFORME.**\n")
     open(os.path.join(repo, rel), "w").write(corpo.format(mid=mid, st="em-execucao", exp=""))
     sh("git", "add", rel); commit_em("2030-01-01T12:00:00-03:00", f"test: a expectativa de {mid}")
     e = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
@@ -134,6 +135,8 @@ espera(lp.get("M-0008", {}).get("observado", "").startswith("total 200 min; expe
 espera(lp.get("M-0009", {}).get("observado", "").startswith("total 70 min; expectativa 0 min; execução 70 min (sem a escrita"),
        "loop: sem transcrição, começa no commit da expectativa e diz isso")
 espera(lp.get("M-0008", {}).get("resultado") == "medida", "o tempo do loop é medida, não achado")
+vr = {x["mudanca"]: x for x in rows if x["evento"] == "ficha: veredito do confronto"}
+espera(vr.get("M-0008", {}).get("observado", "").startswith("CONFORME"), "confronto e re-confronto na mesma seção: vale o último veredito")
 # idempotência
 r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
                      "--csv", out_csv, "--hoje", "2030-01-03"], env=env, capture_output=True, text=True)
