@@ -126,6 +126,55 @@ cd ~/repositories/<repo> && claude "Instale o kit/implantacao do claude-orchestr
 - **O runbook dele:** com o gateway e o painel no kit, o que ele descreve passa a morar nos artefatos de lá;
   o que sobra é o provisionamento. Reescrever é outra mudança, não desta instalação.
 
+### Atualizar uma instalação — o fasthub_resultados (K1, decidido em 2026-09-28)
+
+```bash
+cd ~/repositories/fasthub_resultados && claude "Atualize o kit/implantacao deste repositório para o do claude-orchestrator (commit 4347745 ou mais novo), seguindo o README do kit, seção 'Instalar num repositório', passos 1, 4 e 6, e as notas em ~/repositories/claude-orchestrator/docs/acompanhamento/implantacao-frota.md, seção 'Atualizar uma instalação'. Trabalhe no branch stage (confira que origin/stage é ancestral do HEAD). Confira antes que a árvore está limpa e que nenhuma ficha está em-execucao; se não estiver, pare e me diga. Edite só com Write/Edit. Os oito arquivos que vêm do kit são cópia byte a byte. Rode task hooks:test e task implantacao:test, e pare para eu aprovar o commit. Não publique nem implante nada."
+```
+
+- **O que há lá (diff de 2026-09-29):**
+  - os hooks são o kit de antes do `e2aa89f`, e o adaptador, o artefato, os provedores e o Taskfile
+    são o de antes do `4347745`;
+  - **nenhuma alteração local**, então a cópia é por inteiro;
+  - o `_kit_compat.py` **não existe** lá, e entra: sem ele o guard novo não importa, e o `publicar`
+    recusa;
+  - o `settings.json` só tem `Read(//tmp/**)` no `allow`: entra o `deny` de `Read` do passo 6
+    (desenho 0007).
+- **A suíte de hooks de lá ganha casos:** ela não tinha nenhum caso de push nem de bloqueio de texto
+  (conferido em 2026-10-01), e o config de teste dela não tem `push`, então o guard roda lá no modo
+  antigo. Entram como casos novos, com um config de teste que tenha `push.protegidos`:
+  - push fora da `main` permitido, inclusive `bash -c "git push origin stage"`, julgado pelo destino;
+  - a `main` recusada;
+  - um do 0007: `cat .env` recusado, `cat .env.example` permitido.
+- **O `config.json` de lá** já recusa `docker volume rm`. Agora a base também recusa, e manter no
+  config não faz mal.
+- **Os verbos rodam com `task -x implantacao:<verbo>`**, porque sem `-x` o 2 e o 3 viram 201. Traga do
+  `modelo/devops.md` os três trechos novos para o agente `devops` de lá: o parágrafo do `task -x`, o
+  «embrulhado ou não» e a regra 3 citando o 0007.
+- **O passo 6 já estava quase feito lá:** o `deny` do push, o `allow` de `git push origin *`, a frase do
+  `autoMode` e o `check-implantacao.py` ligado. Falta só o `deny` de `Read` do 0007.
+- **O loop trabalha no branch `stage`, nunca na `main`** (decisão do Gabriel em 2026-10-01: «As
+  alterações devem ser feitas no stage e não no main»). Isso revoga a nota anterior, «não crie um
+  branch `stage` local», que veio de um `stage` local **parado** ter rebobinado o stage em
+  2026-09-29. O que evita a repetição é conferir, antes de criar o branch e antes de cada push,
+  que `origin/stage` é ancestral do HEAD.
+- **Disparado daqui por `claude -p`, o K1 não escreve em `.claude/**`** (medido em 2026-10-01, Claude
+  Code 2.1.284). O Claude Code trata a pasta como sensível:
+  - **nenhum allow vence a trava:** nem `Write(.claude/**)`, nem o caminho absoluto, nem `Write` e
+    `Edit` inteiros. Os dois disparos no Resultados foram negados, e quatro sondas num diretório
+    descartável confirmaram;
+  - **só o `bypassPermissions` escreve.** Nesse modo, o `deny` (`Edit`, `Read`, `Bash`) e os hooks
+    continuaram valendo na sonda, e a allowlist deixa de filtrar. A regra de arquivo no `deny` tem de
+    ser `Edit(...)`, porque `Write(...)` não segurou;
+  - **o classificador do orchestrator recusa disparar uma sessão em `bypassPermissions`** («Create
+    Unsafe Agents»).
+
+  Então o meta-trabalho em `.claude/**` de um repositório alvo é sessão interativa lá, com a pessoa
+  aprovando cada escrita. Vale para o K1 e para os hooks que uma ficha pede.
+- **Commit sugerido:** `chore(implantacao): o kit de 2026-09-28 — guard que lê o shell, a base do
+  desenho 0007 e o publicar com a regra do protegido — traz o 4347745 do kit`.
+- **Depois do commit:** `task -x implantacao:conferir -- stage`, para provar que o `operar` segue igual.
+
 ## Decisões do Gabriel antes (ou durante) a levada
 
 1. **unifast_iam — os 8 arquivos modificados** (`docker-compose.yml`, `env.yml`, runbook, contrato de
