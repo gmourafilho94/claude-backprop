@@ -174,6 +174,22 @@ cd ~/repositories/fasthub_resultados && claude "Atualize o kit/implantacao deste
 - **Commit sugerido:** `chore(implantacao): o kit de 2026-09-28 — guard que lê o shell, a base do
   desenho 0007 e o publicar com a regra do protegido — traz o 4347745 do kit`.
 - **Depois do commit:** `task -x implantacao:conferir -- stage`, para provar que o `operar` segue igual.
+- **Feito em 2026-10-02: `26a302a` no branch `stage` do Resultados.** O Gabriel rodou a sessão
+  interativa lá e aprovou as escritas em `.claude/`. Conferido daqui:
+  - os 10 arquivos que vêm do kit são idênticos ao `4347745` (`cmp`), inclusive o `_kit_compat.py`;
+  - nos 3 editados à mão, o `settings.json` ganhou o `deny` de `Read` do 0007, o `devops.md` os três
+    trechos do modelo, e o `run.sh` 8 casos (push pelo destino, a `main` por três caminhos, o 0007);
+  - `task hooks:test` passou com 44, 12, 8, 19, 15 e 10 casos, sem falha, e `task implantacao:test`
+    com 117, os mesmos do kit;
+  - o `conferir -- stage` deu OK pelo adaptador novo.
+
+  **O `deny` de `Read` foi provado numa sessão real** (Claude Code 2.1.284, a lista do Resultados num
+  diretório descartável, com `.env` falso):
+  - `.env`, `apps/api/.env` e `.env.local` foram recusados;
+  - `.env.example` e `apps/api/.env.example` foram lidos.
+
+  A negação `!` funciona: sem ela, o `Read(./.env.*)` recusaria o modelo. Fecha o «testar o `deny`
+  de `Read`» do item 9 do TODO.
 
 ## Decisões do Gabriel antes (ou durante) a levada
 
