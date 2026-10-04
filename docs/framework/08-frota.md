@@ -23,7 +23,7 @@ Comandos `/expectativa` e `/confrontar`, `confrontar.py`, hook de escopo e `docs
 | Repositório | O que é | O que tem |
 |---|---|---|
 | `caderno.familia` | App Nuxt + Prisma | 6 agentes, 7 hooks (fronteira por import), 5 comandos, PostToolUse; **matéria-prima do kit** |
-| `lucida-monorepo` | Monorepo da Lucida | 9 agentes, 10 hooks, 15 comandos; sem implementador — o loop principal implementa. Onde se mediu que hooks Pre disparam em subagente |
+| `lucida-monorepo` | Monorepo da Lucida (time: Gabriel, Álvaro, João) | 9 agentes, 10 hooks, 15 comandos; sem implementador — o loop principal implementa. O loop é a revisão de PR (`/review-pr`), e entra na rodada desde 2026-10-02 pelo `.claude/reviews/`. Onde se mediu que hooks Pre e Post disparam em subagente |
 | `fasthub-stack` | Ambiente local do FastHub e propagador de contratos/avisos | Mínimo de propósito: guard + docs-pt-br, `/session-end`, `config.json` com os comandos destrutivos do stack |
 | `claude-orchestrator` | Este repositório | `CLAUDE.md` e Taskfile; **ainda sem `.claude/`** (item 2 do `TODO.md`) |
 

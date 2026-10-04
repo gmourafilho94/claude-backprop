@@ -72,6 +72,20 @@ pode quebrar — o mesmo formato dos outros repos.
   - **a transcrição é procurada no projeto do repositório alvo**, e o loop destas sete fichas rodou a
     partir do `claude-orchestrator`: a transcrição dele está em `~/.claude/projects/` do orchestrator.
     O que o coletor achou foi a de OUTRA sessão, a que rodou dentro do Resultados.
+- **Rodada de 2026-10-02 — o coletor consertado e o lucida dentro:**
+  - **Atribuição por janela.** Cada evento da transcrição vai para uma ficha só (do nascimento dela ao commit
+    que a fecha; subagente que cita `M-NNNN` vai para essa). Antes, a sessão inteira era pendurada em cada
+    ficha do dia: o Resultados daria 569 linhas, e deu 106. O que cai fora de toda janela é `sessao:<id>`,
+    com resumo. As transcrições dos subagentes entram pelos hooks que negaram — 15 negações nesta rodada.
+  - **As causas do `## Confronto` são lidas** nos formatos que o `qa-tester` usa (caso de cada um na suíte).
+    São um piso: ele escreve de ~20 jeitos, e o formato fixo está na pauta (D2).
+  - **O loop por PR:** `.claude/reviews/pr-*.json` + o último veredito do `pr-*.md` + o merge no git (na main
+    ou na pilha). O `rodada:frota` varre também `.claude/reviews/`.
+  - **O csv limpo:** 101 linhas de transcrição do Resultados recapturadas pela janela, 4 vereditos que as
+    fichas não sustentavam, 6 eventos da M-0002 pendurados na M-0001 do gateway e do painel (transcrição já
+    apagada, sem recaptura), e as 13 linhas de veredito refeitas com as causas. 308 → 387.
+  - **O cron nunca foi instalado** (o daemon roda; falta a linha) — por isso 11 fichas fechadas estavam fora
+    do csv. E as transcrições somem em 30 dias. Ambos na pauta (F1, F2).
 - **Pronto quando:** M-0001 fecha e `task rodada:ver` mostra a rodada inteira sem linha escrita à mão
 - **Cron (2026-08-26):** `task rodada:frota` varre todos os repos com fichas; a linha do crontab está
   no `README` do acompanhamento. Rodar de 30 em 30 min captura o estado intermediário (working tree)
@@ -289,6 +303,14 @@ pode quebrar — o mesmo formato dos outros repos.
     - As duas linhas erradas saíram do csv, e as certas entraram.
   - **O `subagent-checklist.md`, que o `/expectativa` manda colar, não existe no Resultados.** A sessão
     montou o bloco a partir do CLAUDE.md. É item do kit (item 4).
+- **Manutenção 1 aberta em 2026-10-02**, a pedido do Gabriel, com 29 fichas fechadas (Resultados 21, IAM 4,
+  gateway 2, painel 2) e as 12 revisões de PR do lucida. Pauta: <https://claude.ai/artifact/QsKubA89VpfaE4iJ8EjDyv>
+  — blocos A (abrir ou não) a G (o veículo) e H, a classificação cega de 12 divergências. Causas com letra:
+  E 46, R 18, I 13, D 9, `?` 1. A amostra é quase toda do Resultados, conduzido daqui; os outros repositórios
+  do FastHub não têm commit desde 1º/09. Respondidas até 2026-10-03: A1 «só classificar agora» (ajustes
+  adiados) e B1 «só medir». Na pauta v2, duas notas do Gabriel vindas da sessão do Resultados: os «gates de
+  implementação» na D1, como ajuste do `/expectativa` e do TEMPLATE (colide com a A1 — perguntado), e os
+  disparos da sessão de produto na G1. **O resto esperando.**
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3

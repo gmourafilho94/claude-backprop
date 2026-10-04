@@ -73,10 +73,14 @@ estreitos em `arquivos:` em vez de confiar na exclusão.
 ## Hooks e subagentes
 
 A doutrina escrita no GUIA §6.1, no README do kit e em vários `CLAUDE.md` diz que **hooks não rodam em
-subagente**. O `lucida-monorepo` mediu em 2026-08-17/18 que os `PreToolUse` de Bash e de Write **disparam**
-em subagente; `PostToolUse` não foi medido. E o guia §3.4 mediu que, numa sessão que trabalha num
-repositório irmão, os hooks da **raiz** rodam no lugar errado. Posição atual: re-medir no kit antes de
-reescrever a doutrina, e **continuar colando as regras no prompt de toda delegação**.
+subagente**. Está errada. O `lucida-monorepo` mediu em 2026-08-17/18 que os `PreToolUse` de Bash e de Write
+**disparam** em subagente, e em 2026-09-25 que o `PostToolUse` também (`docs/references/subagent-checklist.md`
+na origin dele, `a6a41cf`). Desde 2026-10-02 o coletor lê as transcrições dos subagentes: a rodada daquele
+dia achou 15 negações dentro de subagente, 4 delas do hook de escopo contra o `qa-tester` no Resultados — que
+contorna o hook mudando a ficha para `confrontada` antes de escrever os testes de confronto (M-0010, M-0012).
+E o guia §3.4 mediu que, numa sessão que trabalha num repositório irmão, os hooks da **raiz** rodam no lugar
+errado. A correção do texto e do hook de escopo está na pauta da manutenção 1 (C2). A prática não muda:
+**continuar colando as regras no prompt de toda delegação** — o hook pega padrão, não escopo nem idioma.
 
 ## O `/session-end` trava por prosa
 

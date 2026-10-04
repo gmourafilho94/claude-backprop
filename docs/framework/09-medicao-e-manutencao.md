@@ -18,9 +18,9 @@ Tudo aqui é **leitura** dos outros repositórios (regra 4 deste repositório).
 
 | Comando | O que faz |
 |---|---|
-| `task rodada:capturar -- ~/repositories/<repo> [M-NNNN] [--desde AAAA-MM-DD] [--dry-run]` | Lê a ficha, o git (tocados desde `expectativa_commit` × `arquivos:`), os inboxes e a transcrição da sessão (`~/.claude/projects/<repo>/*.jsonl`: comandos, subagentes, hooks que negaram, mensagens do usuário) e faz append em [`rodadas.csv`](../acompanhamento/rodadas.csv). Idempotente |
-| `task rodada:frota` | O mesmo para todo repositório com `docs/mudancas/` ou `docs/inbox/`. Roda no cron a cada 30 min para pegar o estado intermediário que o `git log` depois não devolve |
-| `task rodada:ver [-- M-NNNN]` | Resume por mudança × resultado × causa e lista o que está aberto para debater |
+| `task rodada:capturar -- ~/repositories/<repo> [M-NNNN] [--desde AAAA-MM-DD] [--dry-run]` | Lê a ficha, o git (tocados desde `expectativa_commit` × `arquivos:`), os inboxes, as revisões de PR em `.claude/reviews/` e a transcrição da sessão (`~/.claude/projects/<repo>/*.jsonl`: comandos, subagentes, hooks que negaram — também dentro dos subagentes —, mensagens do usuário) e faz append em [`rodadas.csv`](../acompanhamento/rodadas.csv). Idempotente |
+| `task rodada:frota` | O mesmo para todo repositório com `docs/mudancas/`, `docs/inbox/` ou `.claude/reviews/`. Feito para o cron a cada 30 min, que pega o estado intermediário que o `git log` depois não devolve — e a transcrição, que o Claude Code apaga |
+| `task rodada:ver [-- M-NNNN \| repo]` | Resume por mudança × resultado × causa, as sessões sem ficha, os hooks que negaram por repositório, e lista o que está aberto para debater |
 | `task rodada:test` | Testa o coletor contra repositório e transcrição sintéticos |
 
 O `rodadas.csv` tem uma linha por evento: `data, rodada, repo, mudanca, contrato, etapa, evento,
@@ -31,7 +31,20 @@ esperado_pelo_desenho, observado, resultado, causa_proposta, evidencia, fonte, n
 - **`resultado`**: `conforme`, `sinal`, `lacuna`, `lacuna?`, `pendente` e `medida` (um número guardado
   para comparação, que não vai à lista do que debater).
 - **Só o mecânico ganha `causa_proposta` automática**: fora do escopo → `I`; teste declarado ausente → `E`;
-  artefato parado → `R`. O resto sai vazio — é pessoa quem preenche.
+  artefato parado → `R`. O resto sai vazio — é pessoa quem preenche. As letras que o `qa-tester` escreveu
+  no `## Confronto` entram na linha do veredito, como relato; o parser aceita os formatos que ele usa de
+  fato (bullet, negrito, «Causa: …», «Item N: …», entre parênteses), com caso de cada um na suíte.
+- **Cada evento da transcrição vai para uma ficha só**: a janela da ficha vai do nascimento dela ao commit
+  que a fecha, e um subagente que cita `M-NNNN` vai para essa ficha. Uma sessão conduz várias fichas — o
+  Resultados fez da M-0014 à M-0021 numa só —, e até 2026-10-02 a sessão inteira era pendurada em cada
+  ficha do dia. O que cai fora de toda janela vira `sessao:<id>`, com um resumo (`medida`) da sessão
+  encerrada: comandos do repositório, subagentes, hooks que negaram.
+- **O loop por PR** (o `lucida-monorepo`, que não tem ficha): cada `.claude/reviews/pr-<n>.json` do
+  `/review-pr` vira `PR-<n>` — veredito, severidades e rodadas postadas, como relato; e o merge, observado
+  no git. O PR mergeado com a última revisão daqui em `request_changes` é `sinal`.
+- **A transcrição some.** O Claude Code apaga as sessões depois de `cleanupPeriodDays` (30 dias por
+  padrão): a expectativa do gateway e do painel, de agosto, já sai com 0 min. Só o coletor rodando
+  enquanto ela existe a guarda.
 - **O tempo do loop** ([desenho 0008](../desenho/0008-o-tempo-do-loop-e-medido.md)): cada ficha
   fechada ganha uma linha `resultado=medida`, com o total em minutos e duas parciais. A expectativa conta
   do começo do subagente que escreveu a ficha até o commit dela, com a espera no gate; a execução conta
