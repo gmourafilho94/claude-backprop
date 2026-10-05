@@ -142,6 +142,14 @@ cd ~/repositories/<repo> && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 - **A sonda de hook** vai no primeiro disparo: um `git push --dry-run origin main` recusado pelo guard.
 - **Depois de cada disparo, o orchestrator lê o `git log` e o `git status`.** Um subagente ainda
   escreveu um arquivo por heredoc.
+- **O `-p` não traz arquivo de fora do repositório.** No `crm-pdca-azcon` (2026-10-05), copiar o
+  desenho baixado no scratchpad do orchestrator foi recusado duas vezes: com o `cp` exato em
+  `--allowedTools`, e de novo com `--add-dir` na pasta. O `ls` e o `Read` passaram, mas o `cp` de
+  fora continua pedindo aprovação manual, e o `-p` não tem quem aprove. A sessão não contornou, e
+  foi o certo. Saída: o Gabriel autorizou o orchestrator a copiar, e a cópia foi conferida por
+  `diff -r` antes do commit lá. Artefato externo (desenho, contrato de terceiro) chega por cópia
+  daqui com autorização, ou pelo terminal do Gabriel.
+- **A sonda mais barata, num repositório sem remote:** `cat .env`, recusado pelo guard (desenho 0007).
 
 ## O que ainda não existe
 
