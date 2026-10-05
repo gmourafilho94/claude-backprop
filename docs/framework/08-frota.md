@@ -17,6 +17,7 @@ Comandos `/expectativa` e `/confrontar`, `confrontar.py`, hook de escopo e `docs
 | `unifast_iam` | Serviço de identidade (NestJS + Keycloak) | 6 | 9 | 8 | 4 | 10 | sim | sim |
 | `jira-bitrix-sync` | Espelho Jira Cloud → Bitrix24 (Node/TS, hexagonal) | 6 | 9 | 9 | 0 | 5 | — | sim |
 | `unifast_databricks` | Pipeline medalhão no Databricks | 6 | 9 | 10 | 0 | 2 | sim | sim |
+| `crm-pdca-azcon` | Acompanhamento de obras da Azcon (Nest + Prisma + React); framework do dia zero (2026-10-05), poder em escada guardado por hook | 7 | 10 | 9 | 0 | 3 | — | — |
 
 ## Com o framework, sem o loop
 

@@ -74,6 +74,8 @@ Medido na instalação do zero em `fasthub_resultados` (2026-09-04) e confirmado
 | `check-arvores-congeladas.py` | LeadsHug |
 | CI com job `guardrails` | LeadsHug / caderno.familia |
 | Manifesto `.claude/framework.json` com versão | não existe em lugar nenhum |
+| `verificar.py` exige `.claude/agents/implementador.md`, e o passo 5 abaixo manda renomeá-lo — medido no `crm-pdca-azcon` (2026-10-05) | contradição do kit: o verificador falha na instalação que seguiu o guia |
+| URI de banco local sem credencial: o `check-secrets` recusa `usuario:senha@` em todo arquivo de código, sem válvula (o `vitest.config.e2e.ts` do Resultados tem uma, escrita por fora do hook) | `crm-pdca-azcon`: Postgres local com `POSTGRES_HOST_AUTH_METHOD: trust` e porta só em `127.0.0.1` — a URI não leva senha porque não existe senha |
 
 **A cópia vem com o domínio do repositório de origem dentro.** O `session-end.md` do fasthub_resultados é
 cópia literal do LeadsHug e ainda cita `api-oficial/`, `hub-whatsapp/` e o ADR-0022 de lá. Depois de
