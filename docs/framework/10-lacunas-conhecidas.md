@@ -144,3 +144,12 @@ guardrails do repositório alvo.
 - `verificar.py` não exige `check-inbox-sync.py`, embora o kit o instale e ligue.
 - Não traz comandos, skills, `PostToolUse`, `autoMode`, CI nem o loop (capítulo [7](07-instalacao-e-kit.md)).
 - O placeholder `{{SLUG}}` é gerado e não usado.
+- **O `expectativa_commit:` com comentário dá DIVERGE falso.** O `TEMPLATE.md` das fichas traz um
+  comentário na própria linha (`expectativa_commit:   # o hash do commit…`). A `campo()` de
+  `check_escopo_lib.py`, idêntica nos 9 repositórios do loop, devolve o resto da linha inteiro. Se
+  quem preenche o hash mantém o comentário, o `git diff <hash # …>..HEAD` falha calado, e o
+  `task confrontar` relata «0 arquivo(s)» e artefatos «parados». Medido na M-0001 do
+  `crm-pdca-azcon` (2026-10-05), que tirou o comentário da ficha e do próprio `TEMPLATE.md`; a cópia
+  de lá deixou de ser idêntica à da frota. O Resultados nunca caiu nisso, porque as sessões dele
+  reescreviam a linha inteira. Correção do kit: a `campo()` corta o `#` (e o `TEMPLATE` leva o
+  comentário na linha de cima).
