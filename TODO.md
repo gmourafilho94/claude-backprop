@@ -311,6 +311,14 @@ pode quebrar — o mesmo formato dos outros repos.
   adiados) e B1 «só medir». Na pauta v2, duas notas do Gabriel vindas da sessão do Resultados: os «gates de
   implementação» na D1, como ajuste do `/expectativa` e do TEMPLATE (colide com a A1 — perguntado), e os
   disparos da sessão de produto na G1. **O resto esperando.**
+- **Três achados do `task confrontar`, vindos do TODO do Resultados** (l.690-699 de lá, movidos para cá por
+  decisão do Gabriel na avaliação do TODO de 2026-10-06). Todos são do kit:
+  - **(2)** o comentário de `expectativa_commit:` no `TEMPLATE.md` é lido como valor. Já está em
+    `docs/framework/10-lacunas-conhecidas.md` (`d1e57da`);
+  - **(5)** `artefatos:` é comparado por nome exato (`confrontar.py:70`), e não expande glob. A M-0013
+    declarou `docs/adr/0023-*.md` e saiu DIVERGE com a ADR escrita. Já é um dos cinco pontos da C3 da pauta;
+  - **(6)** o confronto não acusa um item de `arquivos:` que o «Como» pede e que ficou **sem diff**. Na M-0013,
+    o `TODO.md` só foi visto pelo `qa-tester`. **Novo:** candidato a sexto ponto da C3.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
