@@ -319,6 +319,18 @@ pode quebrar — o mesmo formato dos outros repos.
     declarou `docs/adr/0023-*.md` e saiu DIVERGE com a ADR escrita. Já é um dos cinco pontos da C3 da pauta;
   - **(6)** o confronto não acusa um item de `arquivos:` que o «Como» pede e que ficou **sem diff**. Na M-0013,
     o `TODO.md` só foi visto pelo `qa-tester`. **Novo:** candidato a sexto ponto da C3.
+- **Entradas de 2026-10-07 — `fasthub_resultados`, M-0042 a M-0046:**
+  - **`R` — o confronto mede até o `HEAD`, de novo:**
+    - Na M-0045, o gate partiu a ficha B em duas, M-0045 e M-0046. As duas rodaram em sequência, na mesma
+      sessão.
+    - O mecânico da M-0045 lista como FORA os 14 arquivos da M-0046.
+    - A mitigação «uma ficha por vez» (2026-09-29) não segura quando o próprio gate parte a ficha. Isso reforça
+      o ajuste já proposto acima: olhar os commits da ficha, e não o intervalo.
+  - **`E` — a expectativa afirma o que um caso prova sem conferir no código:**
+    - Na M-0043, a ficha disse que todo subconjunto da fonte passava de 4 KiB, sem medir.
+    - Na M-0044, a ficha disse que um caso mataria o mutante 2, e os dados não separavam as versões.
+    - Os dois foram achados pelo confronto. Candidato a pergunta do `/expectativa`: «cada "o caso X prova Y"
+      foi rodado contra um mutante antes do gate?» (o oráculo descartável da M-0003, acima).
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
