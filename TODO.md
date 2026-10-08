@@ -304,13 +304,16 @@ pode quebrar — o mesmo formato dos outros repos.
   - **O `subagent-checklist.md`, que o `/expectativa` manda colar, não existe no Resultados.** A sessão
     montou o bloco a partir do CLAUDE.md. É item do kit (item 4).
 - **Manutenção 1 aberta em 2026-10-02**, a pedido do Gabriel, com 29 fichas fechadas (Resultados 21, IAM 4,
-  gateway 2, painel 2) e as 12 revisões de PR do lucida. Pauta: <https://claude.ai/artifact/QsKubA89VpfaE4iJ8EjDyv>
+  gateway 2, painel 2) e as 12 revisões de PR do lucida. Pauta: <https://claude.ai/artifact/JnK3f1DdYWdA2UgqjrgSAe>
   — blocos A (abrir ou não) a G (o veículo) e H, a classificação cega de 12 divergências. Causas com letra:
   E 46, R 18, I 13, D 9, `?` 1. A amostra é quase toda do Resultados, conduzido daqui; os outros repositórios
   do FastHub não têm commit desde 1º/09. Respondidas até 2026-10-03: A1 «só classificar agora» (ajustes
   adiados) e B1 «só medir». Na pauta v2, duas notas do Gabriel vindas da sessão do Resultados: os «gates de
   implementação» na D1, como ajuste do `/expectativa` e do TEMPLATE (colide com a A1 — perguntado), e os
   disparos da sessão de produto na G1. **O resto esperando.**
+- **Pauta recriada em 2026-10-08** (o link antigo deixou de abrir): A1 e B1 regravadas no banco novo. **A pauta
+  está aberta; o Gabriel decide no fim de semana.** A comparação da classificação cega (a chave está na memória
+  `manutencao-1-pauta-2026-10-02`) e o registro das decisões ficam para a sessão seguinte.
 - **Três achados do `task confrontar`, vindos do TODO do Resultados** (l.690-699 de lá, movidos para cá por
   decisão do Gabriel na avaliação do TODO de 2026-10-06). Todos são do kit:
   - **(2)** o comentário de `expectativa_commit:` no `TEMPLATE.md` é lido como valor. Já está em
