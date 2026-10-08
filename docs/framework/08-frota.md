@@ -17,7 +17,7 @@ Comandos `/expectativa` e `/confrontar`, `confrontar.py`, hook de escopo e `docs
 | `unifast_iam` | Serviço de identidade (NestJS + Keycloak) | 6 | 9 | 8 | 4 | 10 | sim | sim |
 | `jira-bitrix-sync` | Espelho Jira Cloud → Bitrix24 (Node/TS, hexagonal) | 6 | 9 | 9 | 0 | 5 | — | sim |
 | `unifast_databricks` | Pipeline medalhão no Databricks | 6 | 9 | 10 | 0 | 2 | sim | sim |
-| `crm-pdca-azcon` | Acompanhamento de obras da Azcon (Nest + Prisma + React); framework do dia zero (2026-10-05), poder em escada guardado por hook | 7 | 10 | 9 | 0 | 3 | — | — |
+| `crm-pdca-azcon` | Acompanhamento de obras da Azcon (Nest + Prisma + React); framework do dia zero (2026-10-05), poder em escada guardado por hook; conduzido inteiro daqui, por delegação | 7 | 10 | 9 | 20 | 7 | — | — |
 
 ## Com o framework, sem o loop
 
@@ -46,6 +46,7 @@ Comandos `/expectativa` e `/confrontar`, `confrontar.py`, hook de escopo e `docs
 | `fast_hub_front` | M-0001 · M-0002 CONFORME | `artefatos:`/`testes:` com prosa × parser literal — mesma raiz do núcleo |
 | `fasthub_resultados` | M-0001 · M-0002 CONFORME; M-0003 em expectativa | O primeiro a rodar o rito inteiro do dia zero |
 | `unifast_iam` | M-0001..M-0004 | Três fecharam em DIVERGE explicado; DIVERGE mecânico recorrente por arquivos de infraestrutura |
+| `crm-pdca-azcon` | M-0001..M-0020 (2026-10-05 a 08) | Todas CONFORME, com mutação no confronto. Telas confrontadas só no happy-dom deixaram passar 4 defeitos de layout; a M-0020 trouxe o Playwright (regra 14) |
 
 A tabela por loop, com causas, está em [`acompanhamento/fasthub-e-leadshug.md`](../acompanhamento/fasthub-e-leadshug.md).
 
