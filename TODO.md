@@ -312,7 +312,13 @@ pode quebrar — o mesmo formato dos outros repos.
   implementação» na D1, como ajuste do `/expectativa` e do TEMPLATE (colide com a A1 — perguntado), e os
   disparos da sessão de produto na G1. **O resto esperando.**
 - **Pauta recriada em 2026-10-08** (o link antigo deixou de abrir): A1 e B1 regravadas no banco novo. **A pauta
-  está aberta; o Gabriel decide no fim de semana.** A comparação da classificação cega (a chave está na memória
+  está aberta; o Gabriel decide no fim de semana.**
+- **Em 2026-10-09, a pauta foi juntada à do crm-pdca-azcon (D1 a D13) num link só**, na conta em que o Gabriel
+  trabalha agora: <https://claude.ai/artifact/FGYc9Sa6r9SiS1VSaGFMnH>. Os links de 2026-10-08 eram da outra conta. A1
+  e B1 estão gravadas lá. No `db`, a coleção é `respostas`: as da manutenção com o id de sempre (A1…G1, H01…H12) e as
+  do Azcon como `AZ-D1`…`AZ-D13`.
+  - Em 2026-10-09, o Gabriel respondeu a parte do Azcon (as 13 com a opção (a); a D12 vira ficha lá). A parte 1, a
+    manutenção, ele decide em outro momento, sem data. Ela fica aberta no mesmo link. A comparação da classificação cega (a chave está na memória
   `manutencao-1-pauta-2026-10-02`) e o registro das decisões ficam para a sessão seguinte.
 - **Três achados do `task confrontar`, vindos do TODO do Resultados** (l.690-699 de lá, movidos para cá por
   decisão do Gabriel na avaliação do TODO de 2026-10-06). Todos são do kit:
@@ -334,6 +340,32 @@ pode quebrar — o mesmo formato dos outros repos.
     - Na M-0044, a ficha disse que um caso mataria o mutante 2, e os dados não separavam as versões.
     - Os dois foram achados pelo confronto. Candidato a pergunta do `/expectativa`: «cada "o caso X prova Y"
       foi rodado contra um mutante antes do gate?» (o oráculo descartável da M-0003, acima).
+- **Entradas de 2026-10-08 — `fasthub_resultados`, M-0047 a M-0060:**
+  - **`E` — a mesma família, de novo, agora num teste de junção.** O e2e da M-0057 semeava o `objectId` igual
+    ao id da fatura. A contagem casava pelo campo errado (no Mongo, o `objectId` é o id do evento) e passou
+    verde; em stage contou 3 onde havia mais de mil.
+    - A regra que a M-0058 escreveu: num teste de junção, os dois lados da chave têm valores diferentes de
+      todo outro campo candidato.
+    - Candidato a item fixo do `/expectativa`.
+  - **`R` — a escrita por Bash, de novo, mesmo com a regra no prompt:** um `printf` na M-0050 e um `sed -i` na
+    M-0058, os dois numa seção ou no `status:` da ficha, e a própria sessão os admitiu. É a entrada do item 6
+    (hook de conteúdo sobre Bash que escreve).
+  - **`R` — um subagente em segundo plano não tem Bash.** Na M-0054, o `qa-tester` do confronto disparado em
+    fundo teve o Bash negado na primeira chamada e voltou sem fazer nada; em primeiro plano, funcionou.
+    Desde então o prompt pede «em primeiro plano».
+  - **Operação — o limite de uso no meio do confronto.** A M-0056 morreu com «You've hit your weekly limit»
+    durante a mutação. A retomada foi por `--resume`, depois de conferir que `git diff HEAD -- apps` vinha
+    vazio, e com o confronto refeito do começo; não sobrou mutante.
+    - O vigia passou a acusar `⛔ limite de uso atingido` (`scripts/vigia_do_disparo.py`).
+  - **O motor de stage achou defeitos que nenhum teste denunciava:** o desempate pelo id do evento (M-0057) e
+    o lembrete que derrubava o pago (M-0058).
+    - Os dois foram achados por consultas de contagem que o Gabriel rodou em stage, e não pelo loop.
+    - Candidato a ajuste: o loop ganhar uma leitura de contagem em stage (sem dado) para diagnosticar,
+      no lugar de depender do humano rodar SQL.
+  - **`R` — a suíte parcial escondeu um vermelho por cinco fichas (2026-10-09, M-0062).** Desde a M-0057, as
+    fichas do pipeline rodavam só os e2e do pipeline, e o `coletor-routerfy-vazio` › «(c)» quebrou com o `bigint`
+    do `ultimoEventoSeq` no `JSON.stringify` sem ninguém ver. Só a suíte inteira da M-0062 o achou.
+    - Candidato a ajuste: o fechamento exige a suíte inteira (ou um hook que a confira), e não a do recorte.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
