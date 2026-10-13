@@ -614,6 +614,38 @@ class TestPolitica(Repo):
                          (3, "[implantacao] resultado: PASSO MANUAL (saída 3)"))
 
 
+class TestUrlEmBranco(Repo):
+    """`urls: { web: }` é «ainda não sei» — o modelo e o artefato recém-instalado nascem assim (crm-pdca-azcon,
+    2026-10-12: a `saude` virou `None/api/saude` e quebrou com `ValueError`)."""
+
+    def setUp(self):
+        super().setUp()
+        self.escrever("docs/artifacts/implantacao.yml", ARTEFATO.replace(
+            '    fumaca: "test \\"$AMBIENTE\\" = stage"',
+            '    urls: { api: , web: }\n    fumaca: "test \\"${URL_WEB-ausente}\\" = ausente"'))
+        self.pedidas = []
+        original = Adaptador._get
+        Adaptador._get = staticmethod(lambda url: (self.pedidas.append(url), (200, 5, None))[1])
+        self.addCleanup(setattr, Adaptador, "_get", original)
+
+    def test_url_em_branco_cai_no_dominio_do_provedor(self):
+        self.falso.dominios = lambda s: ["produto-web.up.railway.app"] if s == "web" else []
+        rc, out, err = self.rodar("saude", "stage", "web")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.pedidas, ["https://produto-web.up.railway.app/"])
+
+    def test_url_em_branco_sem_dominio_e_erro_explicado(self):
+        rc, _, err = self.rodar("saude", "stage", "api")
+        self.assertEqual(rc, 1)
+        self.assertIn("declare `urls.api`", err)
+        self.assertNotIn("erro inesperado", err)
+        self.assertEqual(self.pedidas, [])
+
+    def test_url_em_branco_nao_vira_variavel_da_fumaca(self):
+        rc, out, err = self.rodar("fumaca", "stage")
+        self.assertEqual(rc, 0, out + err)
+
+
 class TestPublicarEImplantar(Repo):
     def test_implantar_sha_nao_publicado_e_recusado(self):
         rc, _, err = self.rodar("implantar", "stage", "api")

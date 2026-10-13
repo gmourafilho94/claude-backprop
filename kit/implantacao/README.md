@@ -135,7 +135,10 @@ ficha `em-execucao`:
 9. **Agente `devops`** a partir do modelo, com o `AJUSTE:` preenchido (se já existir, traga as regras e a
    tabela de verbos do modelo, mantendo o que é do repositório).
 10. **CI** (`.github/workflows/ci.yml`): se não houver, crie; se houver, acrescente `stage` ao `on: push`. É
-    pré-requisito do *Wait for CI* no Railway.
+    pré-requisito do *Wait for CI* no Railway. **O runner precisa do PyYAML** (`python -m pip install
+    'pyyaml==6.0.2'` depois do `setup-python`): o `artefato.py` lê o `implantacao.yml` com ele, e o
+    `check-implantacao.py` recusa o artefato sem ele — na máquina passa, no CI o `hooks:test` falha (crm-pdca-azcon,
+    2026-10-12, corrigido em `2230707`).
 11. `task hooks:test` e `task implantacao:test` verdes; commit
     `feat(implantacao): a porta única dos desenhos 0004–0006 — artefato, adaptador, guard por destino`.
 

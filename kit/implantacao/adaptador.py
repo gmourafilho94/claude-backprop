@@ -369,7 +369,7 @@ class Adaptador:
 
     def _url(self, prov, amb, servico):
         urls = amb.get("urls") or {}
-        if servico in urls:
+        if urls.get(servico):   # `urls: { web: }` é «ainda não sei»: cai no domínio do provedor
             return str(urls[servico]).rstrip("/")
         doms = prov.dominios(servico)
         if not doms:
@@ -722,6 +722,8 @@ class Adaptador:
                          "Declare `fumaca: <comando>` no ambiente — de preferência um alvo do Taskfile.")
         env = dict(os.environ, AMBIENTE=nome)
         for s, url in (amb.get("urls") or {}).items():
+            if not url:
+                continue
             env[f"URL_{s.upper().replace('-', '_')}"] = str(url).rstrip("/")
         self.p(f"fumaça em `{nome}`: {cmd}")
         r = subprocess.run(cmd, shell=True, cwd=self.raiz, env=env)
