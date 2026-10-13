@@ -411,6 +411,28 @@ pode quebrar — o mesmo formato dos outros repos.
   - levar ao Resultados numa sessão lá, com commit revisado. Decidido pelo Gabriel (K1). A cópia de lá
     não tem o `_kit_compat.py`, de que o adaptador agora depende;
   - testar o `deny` de `Read` (e a negação `!` do `.env.example`) numa sessão real.
+- **crm-pdca-azcon no stage (2026-10-12/13):** o kit está instalado lá pela sessão interativa do Gabriel (`854fbaf`,
+  idêntico ao daqui, ADR-0011 de lá). O lock-in dos três serviços está em `8b8db10`, escolhido por ele, e o stage está no ar
+  em `https://crmazconweb-stage.up.railway.app` com a M-0025 (`a071879`). Foram três achados no caminho, todos já com
+  correção:
+  - **o CI sem PyYAML:** o `check-implantacao` recusa o artefato só no GitHub. Corrigido lá em `2230707`; o README do kit
+    agora avisa (`bbd3294`);
+  - **`urls: { web: }` em branco virava `None/api/saude`:** quebrava a `saude`, o `conferir` e a `fumaca` com `ValueError`.
+    Corrigido no kit em `bbd3294`, com 3 casos (117 → 120);
+  - **a borda da Railway tem dois saltos** (`<cliente>, 46.151.194.x`) e descarta o `X-Forwarded-For` do cliente. Com o
+    `trust proxy` = 1, todo mundo era um IP só. O CRM passou a usar 2 (M-0025, ADR-0012 de lá). **O Resultados e os outros
+    produtos Nest no mesmo projeto provavelmente têm o mesmo defeito: conferir.**
+
+  E duas lições de painel, que entraram no runbook de lá:
+  - o *Start Command* errado deixa o deploy *SUCCESS* sem o processo subir; o sinal de que subiu é a linha do Nest;
+  - o nome privado é o que o serviço ganhou ao nascer do repositório, então só a referência `${{svc.RAILWAY_PRIVATE_DOMAIN}}`
+    é segura.
+- **Falta, do CRM:**
+  - copiar o `adaptador.py` corrigido (`bbd3294`) para lá numa sessão interativa;
+  - o §6.5 do runbook com o aparelho B, de outra rede: da minha, a 21ª deu 429, e o forjado e o repetido não mudaram a
+    contagem;
+  - a decisão sobre o token do convite que fica no *HTTP Logs* da borda;
+  - subir a `autonomia` do stage para `operar`, decisão do Gabriel.
 - **Depende de:** o lock-in do IAM (mesmo projeto do Railway). A árvore dele limpou em 2026-09-28
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
