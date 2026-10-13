@@ -428,11 +428,15 @@ pode quebrar — o mesmo formato dos outros repos.
   - o nome privado é o que o serviço ganhou ao nascer do repositório, então só a referência `${{svc.RAILWAY_PRIVATE_DOMAIN}}`
     é segura.
 - **Falta, do CRM:**
-  - copiar o `adaptador.py` corrigido (`bbd3294`) para lá numa sessão interativa;
+  - copiar o `adaptador.py` corrigido (`bbd3294`) para lá numa sessão interativa (sem pressa: desde `0f4014a` as `urls` do
+    stage estão preenchidas, e a `saude` de lá passa);
   - o §6.5 do runbook com o aparelho B, de outra rede: da minha, a 21ª deu 429, e o forjado e o repetido não mudaram a
     contagem;
   - a decisão sobre o token do convite que fica no *HTTP Logs* da borda;
-  - subir a `autonomia` do stage para `operar`, decisão do Gabriel.
+  - ~~subir a `autonomia` do stage para `operar`~~ — feito em 2026-10-13 (`0f4014a`), decisão do Gabriel; a produção segue
+    `nenhuma`, porque não existe;
+  - o Resend: não há código de envio. O convite é link copiado pelo admin (ADR-0003, item 4); o Resend é só da recuperação de
+    senha, o item 7 do TODO de lá, que espera a `RESEND_API_KEY` e o remetente.
 - **Depende de:** o lock-in do IAM (mesmo projeto do Railway). A árvore dele limpou em 2026-09-28
 - **Contexto:** nenhum repositório implanta por CI; todo deploy é o Gabriel seguindo runbook; os runbooks
   se contradizem sobre `PORT` e auto-deploy; o 503 de 2026-09-01 só foi diagnosticado porque o Gabriel
