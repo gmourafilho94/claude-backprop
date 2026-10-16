@@ -25,10 +25,11 @@ def primeira_linha_do_commit(cmd: str) -> str:
     m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?\s*\n\s*(.+)", cmd)
     if m:
         return m.group(2).strip()
-    m = re.search(r"-m\s+[\"']([^\"'\n]+)", cmd)
+    # `-m`, `-am`, `-qam`: as flags curtas vêm juntas
+    m = re.search(r"\s-[a-zA-Z]*m\s+[\"']([^\"'\n]+)", cmd)
     if m:
         return m.group(1)
-    m = re.search(r"-F\s+['\"]?([^\s'\"]+)", cmd)  # a mensagem num arquivo do scratchpad do disparo
+    m = re.search(r"\s-[a-zA-Z]*F\s+['\"]?([^\s'\"]+)", cmd)  # a mensagem num arquivo do scratchpad do disparo
     if m:
         try:
             with open(m.group(1), encoding="utf-8") as fh:
