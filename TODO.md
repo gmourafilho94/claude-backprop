@@ -453,4 +453,9 @@ pode quebrar — o mesmo formato dos outros repos.
 - integrify_front: adotar (preset do caderno) ou arquivar.
 - Mover os contratos parados no kanban (LeadsHug, whatsflow).
 - Reconciliar `lucida-mind` standalone com o clone aninhado no monorepo.
+- **Achados de frota dos PRs #195/#196/#199 do lucida (2026-10-15/16):**
+  - A porta 27018 colide entre projetos: a integração do lucida (porta fixa, ADR-0009) e o `resultados-mongo`
+    do compose do Resultados. Falta registrar as portas fixas da frota.
+  - O `/review-pr` do lucida só revisa. Atender revisão no PR próprio (aplicar, responder, fechar) é outro
+    fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Vira skill do kit (`/resolve-pr`).
 - O aviso do núcleo sem frontmatter (`o-nucleo-escuta-em-0000…`) não propaga.
