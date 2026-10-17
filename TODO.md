@@ -366,6 +366,28 @@ pode quebrar — o mesmo formato dos outros repos.
     fichas do pipeline rodavam só os e2e do pipeline, e o `coletor-routerfy-vazio` › «(c)» quebrou com o `bigint`
     do `ultimoEventoSeq` no `JSON.stringify` sem ninguém ver. Só a suíte inteira da M-0062 o achou.
     - Candidato a ajuste: o fechamento exige a suíte inteira (ou um hook que a confira), e não a do recorte.
+- **Entradas de 2026-10-16/17 — `fasthub_resultados` M-0088 a M-0091 e `unifast_iam` M-0005 a M-0007, por `claude -p`:**
+  - **`E` três vezes seguidas, a mesma forma: a expectativa não varre os testes antigos que a mudança
+    contradiz.**
+    - Na M-0090, um caso da M-0087 trocava a organização de um produtor com `Acesso` de cliente e esperava 200.
+      Pela ficha nova, isso é um 409.
+    - Na M-0091, dois casos dependiam da organização do produtor ir ao IAM.
+    - Na M-0088, foram três desvios do dublê.
+
+    Nas três, o escopo foi ampliado e quem escreveu a expectativa reescreveu os casos depois. Candidato a item
+    fixo do `/expectativa`: procurar nos testes existentes os que afirmam o comportamento que a ficha muda, e
+    listá-los antes do gate.
+  - **O hook de escopo segurou um mutante (M-0091).** O mutante do escopo em `acesso.service.ts`, fora de
+    `arquivos:`, foi barrado. Só entrou depois que a ficha virou `confrontada`. É observação, não lacuna: a
+    cerca funciona também contra o `qa-tester`.
+  - **Operação — o resultado do `claude -p` pode ser só um ponteiro.** O `result` da M-0090 disse «o relato
+    completo está na mensagem anterior», e foi preciso ler a transcrição. Candidato a linha fixa no prompt de
+    disparo: «o relato inteiro vai na última mensagem».
+  - **Desenho antes de ficha poupou código.** A ADR-0035 foi proposta, reescrita e aceita em ~6 h, e superada
+    em parte pela ADR-0036 no dia seguinte. As premissas mudaram com as respostas do Gabriel na pauta (o
+    titular, o cliente que convida, uma organização por cliente). Nenhuma linha de código nasceu para o que
+    caiu. A única porta que já estava aberta em stage, o convite do parceiro (M-0088), fechou com 0 usos
+    (M-0089).
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
