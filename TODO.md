@@ -472,5 +472,7 @@ pode quebrar — o mesmo formato dos outros repos.
   - A porta 27018 colide entre projetos: a integração do lucida (porta fixa, ADR-0009) e o `resultados-mongo`
     do compose do Resultados. Falta registrar as portas fixas da frota.
   - O `/review-pr` do lucida só revisa. Atender revisão no PR próprio (aplicar, responder, fechar) é outro
-    fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Vira skill do kit (`/resolve-pr`).
+    fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Virou o `kit/pr/` (desenho 0009,
+    2026-10-16). Falta: instalar no lucida por sessão interativa lá, com PR revisado pelo time (README do
+    kit), e medir o primeiro PR depois disso.
 - O aviso do núcleo sem frontmatter (`o-nucleo-escuta-em-0000…`) não propaga.
