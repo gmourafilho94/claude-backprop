@@ -462,9 +462,12 @@ pode quebrar — o mesmo formato dos outros repos.
 - **lucida PR #216 (2026-10-16)** — os contratos da Fase 0+1, alinhados ao ADR-0013 mesclado (`da56f25`,
   sessão `7e80e7f7`). Estão numa branch limpa, `docs/contrato-multi-tenancy-fase-0-1`, saída da staging, só
   com os 2 arquivos, no worktree `../lucida-contrato-fase-0-1`. Base `staging`, revisão do Álvaro pedida. A
-  branch antiga `docs/contrato-fase-0-1` fica só local: ela carrega uma cópia velha do #199. Falta um PR de
-  errata do ADR-0013 com quatro pontos: D2 (renomear pela API, regra 5.8); a matriz da D6 contra a A5
-  (dados fiscais); o `beforeUpdateOrganization` contra a allow-list do #195; e a A16 sem a exclusão da P2.
+  branch antiga `docs/contrato-fase-0-1` fica só local: ela carrega uma cópia velha do #199.
+- **lucida PR #217 (2026-10-16)** — errata do ADR-0013 (`83fc238`, sessão `9604e6b3`, worktree
+  `../lucida-adr-0013-errata`): D2 renomear pela API (5.8), allow-list do #195 no lugar do
+  `beforeUpdateOrganization`, matriz da D6 dividida (ver notas sem plano, como diz a A5), A16 com a exclusão da P2.
+  Revisão do Álvaro pedida. Em aberto, decisão do Gabriel: editar o formulário fiscal da org sem plano?
+  O fato 1 cita linhas velhas do `auth.ts`.
 - **Achados de frota dos PRs #195/#196/#199 do lucida (2026-10-15/16):**
   - A porta 27018 colide entre projetos: a integração do lucida (porta fixa, ADR-0009) e o `resultados-mongo`
     do compose do Resultados. Falta registrar as portas fixas da frota.
