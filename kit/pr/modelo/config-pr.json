@@ -1,0 +1,11 @@
+{
+  "pr": {
+    "base": "staging",
+    "ci_eventos": ["opened", "synchronize", "reopened", "edited"],
+    "ci_ignora": ["*.md"],
+    "verificacao": "task check",
+    "portas": [27018],
+    "rotulos_proibidos": ["agent"],
+    "limite_linhas": null
+  }
+}

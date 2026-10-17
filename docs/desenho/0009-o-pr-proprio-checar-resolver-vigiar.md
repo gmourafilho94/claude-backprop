@@ -14,7 +14,7 @@
   O loop principal fez o desenho.
 - **Estende:** o capítulo 3 da referência (comandos). Não muda o `/review-pr`, que continua sendo do
   revisor.
-- **Aplicado em:** — (vira `kit/pr/` depois do aceite)
+- **Aplicado em:** `kit/pr/` (2026-10-16), com a suíte em `task kit:test`; instalação no lucida pendente
 
 ## Contexto
 

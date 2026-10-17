@@ -80,6 +80,17 @@ Detalhados no capítulo [5](05-loop-da-mudanca.md).
 | `/flow-bugfix` | reproduzir → teste que falha → causa raiz (*"se sua frase tem 'provavelmente', volte"*) → bug de isolamento passa antes pelo auditor → correção pelo dono → verificar → registrar (*"bug que virou guardrail não volta"*) |
 | `/flow-tenant-audit` (`/flow-scope-audit`) | `task audit:*`, auditor, cenário concreto por achado, severidade Crítico/Alto/Médio/Baixo. *"Todo achado crítico vira guardrail"*: o hook muda e ganha caso na suíte |
 
+### O PR próprio (kit, desenho 0009)
+
+Para o **autor** do PR; o revisor usa o `/review-pr`. Os dois primeiros rodam numa sessão própria,
+disparada por `claude -p`, porque o contexto de quem fez o trabalho é a interferência.
+
+| Comando | Em uma linha |
+|---|---|
+| `/preflight-pr [<n>]` | Uma sessão sem contexto diz se o PR está revisável e bem montado: forma (`pr-forma`, haiku), mecânica (`preflight_pr.py`) e o relato (`pr-relator`, sonnet). Não julga o código |
+| `/resolve-pr <n>` | Uma sessão por rodada tria (`pr-triador`, haiku; na dúvida, C), planeja (`pr-planejador`, opus), aplica (`pr-escritor`, sonnet) e **para** antes do push; retoma com as respostas C e o aval. Fecha só as threads do autor; o merge é do usuário |
+| `/watch-pr` | Em `/loop`: revisão nova → resolve; CI vermelho ou conflito → preflight; aprovado → avisa com o merge; commit no PR de outro → sugere o `--check` |
+
 ### Utilitários
 
 | Comando | Para quê |

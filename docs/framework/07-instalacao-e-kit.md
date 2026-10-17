@@ -8,6 +8,10 @@ copiam de um repositório irmão. Este capítulo diz as duas coisas.
 > a implantação declarada do [desenho 0004](../desenho/0004-implantacao-declarada-com-autonomia-por-ambiente.md):
 > artefato `implantacao.yml`, a porta `task implantacao:*`, o guard com push julgado pelo destino e o
 > agente `devops`. Instala-se por sessão no repositório alvo, pelo README dela.
+>
+> **E (2026-10-16):** [`kit/pr/`](../../kit/pr/README.md) — o PR próprio do
+> [desenho 0009](../desenho/0009-o-pr-proprio-checar-resolver-vigiar.md): `/preflight-pr`, `/resolve-pr` e
+> `/watch-pr`, com os scripts testados e os agentes por modelo. A primeira instalação é no lucida.
 
 ## O que tem no kit
 
