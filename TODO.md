@@ -497,4 +497,11 @@ pode quebrar — o mesmo formato dos outros repos.
     fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Virou o `kit/pr/` (desenho 0009,
     2026-10-16). Falta: instalar no lucida por sessão interativa lá, com PR revisado pelo time (README do
     kit), e medir o primeiro PR depois disso.
+- **Comando do alvo não roda como Skill dentro do `claude -p` (lucida, 2026-10-19, sessão `658c579b`):**
+  - o `/contract-new` e o `/grill-me` voltaram `is_error: true` com o texto "Execute skill: <nome>";
+  - a sessão seguiu o texto dos comandos à mão, lendo `.claude/commands/*.md`;
+  - a causa não foi medida. Os dois comandos declaram `allowed-tools` no frontmatter, e o disparo usa
+    `--permission-mode acceptEdits`;
+  - falta reproduzir com uma sonda (um comando mínimo, com e sem `allowed-tools`) e, conforme o resultado,
+    documentar em `10-lacunas-conhecidas.md` ou mudar o prompt de disparo para mandar ler o comando.
 - O aviso do núcleo sem frontmatter (`o-nucleo-escuta-em-0000…`) não propaga.
