@@ -497,6 +497,17 @@ pode quebrar — o mesmo formato dos outros repos.
     fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Virou o `kit/pr/` (desenho 0009,
     2026-10-16). Falta: instalar no lucida por sessão interativa lá, com PR revisado pelo time (README do
     kit), e medir o primeiro PR depois disso.
+  - **A primeira leitura do `pr_estado.py` engole o estado que já pede ação (lucida #199, 2026-10-20).** A
+    aprovação da rodada 2 chegou minutos antes de a vigia gravar a base, e as duas voltas seguintes não
+    acusaram nada. Só vi a aprovação conferindo o PR direto. Falta: a primeira leitura emitir os PRs que já
+    estão em estado de ação (aprovado e sem conflito, mudanças pedidas sem resposta, CI vermelho), com teste.
+- **O lucida não tem o `kit/implantacao` (2026-10-19/20).** Para ler os logs de staging (cadastro com Google
+  e e-mail de verificação), a proposta foi seguir o Resultados: token de projeto restrito a `staging` em
+  `~/.config/claude-implantacao/RAILWAY_TOKEN_LUCIDA_STAGING` e o kit instalado por sessão interativa lá.
+  Ainda é decisão do Gabriel. A diferença para o Resultados: o lucida já declara a infraestrutura no
+  `.railway/railway.ts` (ADR-0020), e o `definir`/`referenciar` do kit seria uma segunda forma de escrever
+  variável. A recomendação foi o kit só observar e reimplantar, com variável por PR no `railway.ts`. Pende
+  também: o `@railway/cli` 5.66.0 ficou instalado global daqui e não entra nesse padrão (`npm rm -g`).
 - **Comando do alvo não roda como Skill dentro do `claude -p` (lucida, 2026-10-19, sessão `658c579b`):**
   - o `/contract-new` e o `/grill-me` voltaram `is_error: true` com o texto "Execute skill: <nome>";
   - a sessão seguiu o texto dos comandos à mão, lendo `.claude/commands/*.md`;
