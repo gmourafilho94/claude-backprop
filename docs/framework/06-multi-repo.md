@@ -125,7 +125,7 @@ que o Gabriel definiu: **uma sessão daqui por repositório, que aciona o loop d
 ```sh
 cd ~/repositories/<repo> && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
   claude -p "$(cat disparo.md)" [--resume <session_id>] \
-  --permission-mode acceptEdits --output-format json > resultado.json
+  --permission-mode acceptEdits --allowedTools Skill --output-format json > resultado.json
 ```
 
 - **O diretório precisa de *trust*** (`hasTrustDialogAccepted` em `~/.claude.json`), para a
@@ -133,6 +133,10 @@ cd ~/repositories/<repo> && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 - **`--permission-mode acceptEdits`:** a allowlist dos repositórios libera `task` e `git`, mas não
   Write/Edit, e sem terminal não há quem aprove. As edições passam depois dos hooks de escrita do
   repositório; o resto fica na allowlist e no `deny`.
+- **`--allowedTools Skill`:** comando do repositório que declara `allowed-tools` no frontmatter pede
+  permissão para rodar como Skill, e no `-p` a permissão é negada. O erro devolvido é só
+  «Execute skill: <nome>». Sem a flag, a sessão segue o `.md` do comando à mão, e nada garante que
+  siga. Medido por sonda em 2026-10-21 (capítulo 10, «Comando com `allowed-tools` no `-p`»).
 - **`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` e subagentes em primeiro plano.** O `claude -p` encerra
   tarefa de fundo aos 600 s. Um `qa-tester` lançado em fundo foi cortado no meio da expectativa.
 - **`--output-format json`** devolve o `session_id`, e o `--resume` dele continua a mesma sessão no

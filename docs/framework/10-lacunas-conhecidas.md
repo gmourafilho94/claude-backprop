@@ -103,6 +103,23 @@ Com *trust*, dois limites medidos em 2026-09-29, e a forma de contorná-los est�
 - **A allowlist não libera Write/Edit.** Sem `--permission-mode acceptEdits`, nenhuma edição passa.
 - **O `-p` encerra tarefas de fundo aos 600 s.** Um subagente em fundo morre no meio.
 
+## Comando com `allowed-tools` no `-p`
+
+No lucida, de 2026-10-19 a 2026-10-21, o `/contract-new`, o `/grill-me`, o `/flow-bugfix` e o
+`/flow-feature` voltaram `is_error: true` com o texto «Execute skill: <nome>» em todo disparo. A sessão
+seguiu o `.md` do comando à mão. A sonda de 2026-10-21 (Claude Code 2.1.305, dois comandos mínimos num
+repositório vazio) mediu a causa:
+
+| Comando | `--permission-mode acceptEdits` | `+ --allowedTools Skill` |
+|---|---|---|
+| sem `allowed-tools` no frontmatter | roda | roda |
+| com `allowed-tools` | negado (`permission_denials`), «Execute skill: <nome>» | roda |
+
+O `allowed-tools` do comando faz o Skill pedir permissão. No `-p`, não há quem aprove, e o texto do erro é
+o título do pedido de permissão. Também passa com `--allowedTools 'Skill(<nome>)'`. A correção está no
+disparo do [capítulo 6](06-multi-repo.md), «A cascata». Na sessão interativa, o mesmo comando pede
+aprovação uma vez.
+
 ## `check-secrets` não vê credencial devolvida por `return`
 
 Só pega atribuição `NOME = "valor"`. O `configs.py` do `unifast_databricks` tinha e-mail e senha num
