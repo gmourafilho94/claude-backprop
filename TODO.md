@@ -501,6 +501,17 @@ pode quebrar — o mesmo formato dos outros repos.
     aprovação da rodada 2 chegou minutos antes de a vigia gravar a base, e as duas voltas seguintes não
     acusaram nada. Só vi a aprovação conferindo o PR direto. Falta: a primeira leitura emitir os PRs que já
     estão em estado de ação (aprovado e sem conflito, mudanças pedidas sem resposta, CI vermelho), com teste.
+  - **Primeiro uso real do `disparar.py resolve` (lucida, 2026-10-22).** Rodou do checkout principal do lucida
+    sem o kit instalado lá: worktree `../lucida-monorepo-resolve-pr-<n>`, lock no `.claude/reviews/` (que é
+    ignorado), relato em `~/.cache/claude-pr/`. O #221 fechou a rodada em US$ 1,63, parou no commit local e
+    devolveu tabela, pergunta C e `respostas.json`. A triagem deu C para a A5 e a A6, e o planejador as
+    reviu para B: é uma medida do `pr-triador`.
+  - **O classificador recusou 4 de 5 disparos idênticos** ("External System Writes"; passou só o #221). Em
+    seguida recusou até um `cat` da saída junto com um `ls` do diretório do relato. Hipótese não medida: o
+    prompt da rodada carrega a seção de retomada (push, `responder`), e o classificador lê o disparo pelo
+    pior caso. Falta: separar o prompt da rodada do da retomada (a rodada sem nenhuma instrução de escrita
+    externa), medir de novo e, se persistir, documentar em `10-lacunas-conhecidas.md` com a regra de
+    permissão que o Gabriel escolher.
 - **O lucida não tem o `kit/implantacao` (2026-10-19/20).** Para ler os logs de staging (cadastro com Google
   e e-mail de verificação), a proposta foi seguir o Resultados: token de projeto restrito a `staging` em
   `~/.config/claude-implantacao/RAILWAY_TOKEN_LUCIDA_STAGING` e o kit instalado por sessão interativa lá.
