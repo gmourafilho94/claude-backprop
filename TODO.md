@@ -388,6 +388,40 @@ pode quebrar — o mesmo formato dos outros repos.
     titular, o cliente que convida, uma organização por cliente). Nenhuma linha de código nasceu para o que
     caiu. A única porta que já estava aberta em stage, o convite do parceiro (M-0088), fechou com 0 usos
     (M-0089).
+- **Entradas de 2026-10-19/22 — `fasthub_resultados` M-0101 a M-0124 e `unifast_iam` M-0007 a M-0010, por
+  `claude -p` (capturadas em 2026-10-22):**
+  - **O conceito errado só apareceu na conferência do Gabriel contra o Databricks.** O produtor `01kg856…`
+    em 06/10: 6 recebimentos no Resultados, 7 transações no Databricks (uma fatura paga duas vezes na
+    Routerfy). A diferença levou à redefinição «fluxo de caixa é transação, contrato é fatura» e às M-0122 a
+    M-0124. É a segunda vez (depois da M-0057/58) que a conferência humana em stage acha o que nenhum teste
+    denunciava: reforça o candidato da leitura de contagem em stage pelo loop.
+  - **`?/I` na M-0121 — o critério do prompt estava errado.** O orchestrator escreveu «a taxa da Eduzz cai
+    abaixo de 38,46%» para a G9 opção B; tirar do denominador as vencidas fora do atraso faz a taxa **subir**.
+    A sessão mediu o contrário e relatou; nada quebrou. Candidato a ajuste: no prompt, a direção esperada
+    de um agregado vem com a conta que a justifica, ou não vem.
+  - **G9 ao pé da letra (M-0120), corrigida pela M-0121.** A resposta do Gabriel foi aplicada literalmente
+    e ele a reinterpretou depois de ver o efeito. Em mudança de métrica, a pergunta do gate deve vir com
+    um caso concreto de antes × depois, não só a regra.
+  - **Conferir o sinal no emissor real (IAM M-0009).** O sinal que o orchestrator sugeriu no prompt («a
+    tarefa de definir senha pendente na conta») não existe no Keycloak: a ação vai dentro do link. A sessão
+    testou contra o Keycloak de verdade e trocou por «a conta tem senha cadastrada». Com um dublê, a ficha
+    passaria nos testes e falharia no uso. Candidato a regra do `/expectativa`: sinal de sistema externo
+    sugerido no prompt é hipótese até ser lido no emissor real.
+  - **Operação — `tail --pid=<o próprio PID>` (M-0103).** Para esperar a suíte em fundo, a sessão usou um
+    comando que só termina com o próprio processo; perdeu ~10 min até o tempo limite. Os prompts passaram a
+    proibir e a indicar a notificação da ferramenta ou um `until` curto. Candidato a hook do kit.
+  - **Operação — o vigia na transcrição velha.** O prompt foi escrito antes de a sessão anterior terminar, e
+    o `find -newer <prompt>` achou a transcrição dela. Correção: `touch` no prompt logo antes do disparo (vai
+    para o `06-multi-repo.md`).
+  - **Operação — o limite de uso no meio da expectativa (M-0124).** Dois arquivos sujos e coerentes; a
+    retomada por `--resume` com o prompt mandando conferir o `git diff` e chamar o `qa-tester` de novo
+    terminou a ficha sem refazer nada. Confirma o caminho da M-0056.
+  - **Operação — o token do Railway.** O provedor invalidou os tokens de API (22/10, 04:39Z); «Project Token
+    not found» por horas. O `! read -rs T && printf … > arquivo` não gravou no terminal do Gabriel; ele
+    editou o arquivo num editor. O `kit/implantacao` precisa de um jeito de gravar o token que funcione
+    (e de dizer «token inválido» em vez de «not found» genérico).
+  - **Artefato com `db` para gente de fora** só grava para quem é Editor por e-mail e sem link público (o
+    runbook de QA do Resultados, 2026-10-20). Vai para a referência de artefatos quando houver uma.
 - **Pronto quando:** primeira manutenção registrada no acompanhamento, com causa confirmada às cegas e
   pelo menos um ajuste de agente/skill/hook nascido de causa repetida (com caso na suíte)
 - **Regras que incidem:** 2, 3
