@@ -546,6 +546,19 @@ pode quebrar — o mesmo formato dos outros repos.
     pior caso. Falta: separar o prompt da rodada do da retomada (a rodada sem nenhuma instrução de escrita
     externa), medir de novo e, se persistir, documentar em `10-lacunas-conhecidas.md` com a regra de
     permissão que o Gabriel escolher.
+  - **A retomada com `--com-push` não pede a revisão de novo (lucida, 2026-10-26).** O kit foi instalado no
+    lucida pelo PR #267, e os disparos de 26/10 passaram no classificador (rodada e retomada separadas, 7 de 7).
+    Os sete PRs da rodada (#216, #221, #233, #237, #242, #255, #256) ficaram com o push feito e as threads
+    respondidas, mas ninguém voltou a pedir a revisão ao Álvaro. Sem esse pedido, o `rendeira` não roda, e os PRs
+    ficaram parados a tarde inteira, até a conferência à mão. Falta: a retomada com push pede a revisão
+    de novo (`POST .../requested_reviewers`) a quem deixou `CHANGES_REQUESTED`, entra na lista de ferramentas
+    do `--com-push` e fica com teste. O classificador recusou esse mesmo `POST` rodado daqui
+    («Unrequested Commit in a Connected App»), então ele precisa estar no aval do push.
+  - **O resolve parte de um head atrás da base sem avisar (lucida #237, 2026-10-26).** O head estava 13
+    commits atrás da `staging`, e o #230, já mesclado, fechava a A1. A sessão reimplementou a A1 com outra
+    resposta (400 onde o #230 dá 404), e só a leitura do relato daqui pegou isso. Falta: a rodada mesclar a base
+    antes da triagem, ou pelo menos o triador ler o `git log HEAD..origin/<base>` dos arquivos tocados pelas
+    threads.
 - **O lucida não tem o `kit/implantacao` (2026-10-19/20).** Para ler os logs de staging (cadastro com Google
   e e-mail de verificação), a proposta foi seguir o Resultados: token de projeto restrito a `staging` em
   `~/.config/claude-implantacao/RAILWAY_TOKEN_LUCIDA_STAGING` e o kit instalado por sessão interativa lá.
