@@ -559,6 +559,14 @@ pode quebrar — o mesmo formato dos outros repos.
     resposta (400 onde o #230 dá 404), e só a leitura do relato daqui pegou isso. Falta: a rodada mesclar a base
     antes da triagem, ou pelo menos o triador ler o `git log HEAD..origin/<base>` dos arquivos tocados pelas
     threads.
+  - **O resolve só enxerga threads; achado escrito no corpo da revisão passa batido (lucida #284, 2026-10-27).**
+    A revisão do Álvaro trouxe A1 numa thread e A2 (link de verificação antigo dando 404) só na lista do
+    corpo da revisão. A triagem tratou só a A1 e o relato não citou a A2; foi a leitura daqui que pegou, e a
+    A2 entrou na retomada passada à mão, com a resposta num comentário geral do PR. Falta: o triador ler também
+    o corpo das revisões com `CHANGES_REQUESTED`/`COMMENTED` desde o último push, tratar cada achado de lá como
+    item da tabela, e o `responder` saber responder fora de thread. Nota da mesma manhã: quando a retomada traz
+    no prompt «peça a revisão de novo», a sessão pede pela API REST e o classificador deixa (4 de 4). O
+    `POST` só é recusado rodado daqui.
 - **O lucida não tem o `kit/implantacao` (2026-10-19/20).** Para ler os logs de staging (cadastro com Google
   e e-mail de verificação), a proposta foi seguir o Resultados: token de projeto restrito a `staging` em
   `~/.config/claude-implantacao/RAILWAY_TOKEN_LUCIDA_STAGING` e o kit instalado por sessão interativa lá.
