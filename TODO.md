@@ -125,6 +125,16 @@ pode quebrar — o mesmo formato dos outros repos.
   formato só. O coletor daqui (`capturar_rodada.py`) já separa em ` > ` — não deixar os dois divergirem.
   **A `campo()` precisa cortar o `#` em todo campo da ficha:** o `expectativa_commit:` em 2026-10-05 e o
   `arquivos:` em 2026-11-09 (M-0020 do `unifast_iam`). Ver `10-lacunas-conhecidas.md`, «Lacunas do próprio kit»
+  **Da M-0001 do `unifast_databricks` (2026-11-09), três somas:**
+  - o `campo()` deu DIVERGE falso também ali;
+  - o formato pytest `arquivo::nome` em `testes:` precisa valer, ao lado do `arquivo > describe > it`;
+  - o `auto-test-runner.sh` passou `.pyc` de `__pycache__` ao pytest («no tests ran») e bloqueou a edição.
+
+  **Duas peças a levar para o kit:**
+  - `config.json -> git_push: "branch-de-trabalho"` no `guard-dangerous-commands.py`, para repositório
+    com fluxo de branch e PR. Bloqueia main/master, `--force`/`+ref`, `--delete`/`:ref`,
+    `--mirror`/`--all`/`--tags`/`--prune` e push sem destino. Sem a chave, nada muda. Os casos estão em `tests/run.sh` de lá;
+  - o `/expectativa` cita `docs/references/subagent-checklist.md`, e o arquivo não foi instalado.
 - **Regras que incidem:** 1, 4
 
 ## 5. `task doctor` da frota
