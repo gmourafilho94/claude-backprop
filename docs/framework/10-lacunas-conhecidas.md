@@ -102,6 +102,25 @@ Com *trust*, dois limites medidos em 2026-09-29, e a forma de contorná-los est�
 [capítulo 6](06-multi-repo.md), «A cascata»:
 - **A allowlist não libera Write/Edit.** Sem `--permission-mode acceptEdits`, nenhuma edição passa.
 - **O `-p` encerra tarefas de fundo aos 600 s.** Um subagente em fundo morre no meio.
+- **O `-p` recusa variável de ambiente posta no comando** (`env VAR=x …`, `export`, `VAR=x task …`),
+  medido em 2026-11-09 (M-0240 do Resultados). Um teste que precisa reproduzir uma variável do ambiente
+  tem que simulá-la dentro do próprio teste.
+
+## Duas sessões do orchestrator no mesmo banco
+
+**O quê.** O `fasthub_resultados` e o worktree `fasthub_resultados-metriczz` dividem o compose e o banco.
+Em 2026-11-09, duas sessões daqui disparavam fichas nos dois ao mesmo tempo, e um e2e inteiro de um com
+o e2e de arquivo do outro mistura dados.
+
+**O que funcionou.** Os números de ficha foram reservados por faixa (o worktree a partir da M-0232, o
+`stage` com M-0240 a M-0242), avisando pelo `SendMessage`. O prompt do disparo manda esperar um arquivo
+de trava (`until [ -f <scratchpad>/e2e-livre ]; do sleep 60; done`) antes de qualquer e2e, e a sessão
+dona do e2e inteiro cria o arquivo quando termina. O SHA para o merge vai pelo `SendMessage`. O push de
+um branch em que outra sessão está commitando sai por SHA (`git push origin <sha>:stage`), e não pelo
+HEAD.
+
+**Enquanto não há mecanismo.** É combinado entre sessões, sem trava no repositório alvo. Candidato:
+uma `task e2e` que tome um lock do banco.
 
 ## Comando com `allowed-tools` no `-p`
 
@@ -170,3 +189,7 @@ guardrails do repositório alvo.
   de lá deixou de ser idêntica à da frota. O Resultados nunca caiu nisso, porque as sessões dele
   reescreviam a linha inteira. Correção do kit: a `campo()` corta o `#` (e o `TEMPLATE` leva o
   comentário na linha de cima).
+  **Segunda ocorrência, agora no `arquivos:` (2026-11-09, M-0020 do `unifast_iam`):** a ficha nasceu com
+  `arquivos: []   # preenchido depois do gate`. O `task confrontar` não leu a lista preenchida depois, e um
+  arquivo da ficha (o contrato) ficou fora da conferência sem aviso. A sessão de lá tirou o comentário
+  da ficha. É a mesma `campo()`, e a mesma correção vale para todo campo da ficha.

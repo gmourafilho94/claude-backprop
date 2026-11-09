@@ -122,7 +122,9 @@ pode quebrar — o mesmo formato dos outros repos.
   busca por AST ficou no teste de lá e precisa virar hook. **Correção herdada do loop 1
   (causa R, M-0001 do gateway):** `testes:` no formato `arquivo > describe > it` e `confrontar.py`
   conferindo `describe`/`it` no arquivo em vez de `os.path.exists`; o `TEMPLATE.md:11-12` com um
-  formato só. O coletor daqui (`capturar_rodada.py`) já separa em ` > ` — não deixar os dois divergirem
+  formato só. O coletor daqui (`capturar_rodada.py`) já separa em ` > ` — não deixar os dois divergirem.
+  **A `campo()` precisa cortar o `#` em todo campo da ficha:** o `expectativa_commit:` em 2026-10-05 e o
+  `arquivos:` em 2026-11-09 (M-0020 do `unifast_iam`). Ver `10-lacunas-conhecidas.md`, «Lacunas do próprio kit»
 - **Regras que incidem:** 1, 4
 
 ## 5. `task doctor` da frota
