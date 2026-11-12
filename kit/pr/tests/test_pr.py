@@ -16,7 +16,7 @@ import disparar  # noqa: E402
 import pr_estado  # noqa: E402
 import pr_threads  # noqa: E402
 import preflight_pr  # noqa: E402
-from _gh import GitHub  # noqa: E402
+from _gh import ErroGh, GitHub  # noqa: E402
 
 USUARIO, REVISOR = "autor", "revisor"
 
@@ -53,6 +53,42 @@ class GhFalso(GitHub):
     def git(self, *args, aceitar=(0,)):
         self.escritas.append(("git",) + args)
         return ""
+
+
+class ExecutorFalso:
+    """O `gh.ex` dos comandos locais de git; devolve a saída gravada para o primeiro argumento que casar."""
+
+    def __init__(self, saidas=None):
+        self.saidas = saidas or {}
+
+    def rodar(self, args, **_):
+        for chave, saida in self.saidas.items():
+            if chave in args:
+                return saida
+        return ""
+
+
+class GhQueFalha(GhFalso):
+    """Falha na escrita de número `na` (1-based), contando respostas e fechamentos."""
+
+    def __init__(self, na, **kw):
+        super().__init__(**kw)
+        self.na, self.n_escritas = na, 0
+
+    def _talvez_falhe(self):
+        self.n_escritas += 1
+        if self.n_escritas == self.na:
+            raise ErroGh("HTTP 502")
+
+    def graphql(self, consulta, variaveis):
+        if consulta.strip().startswith("mutation"):
+            self._talvez_falhe()
+        return super().graphql(consulta, variaveis)
+
+    def api(self, caminho, metodo="GET", campos=None):
+        if metodo == "POST":
+            self._talvez_falhe()
+        return super().api(caminho, metodo, campos)
 
 
 def thread(i, abriu, resolvida, ultimo=None, em="2026-10-16T19:15:38Z"):
@@ -100,6 +136,35 @@ class Threads(unittest.TestCase):
         self.assertIn("comments/1001/replies", respostas[0][1])
         self.assertEqual([e for e in gh.escritas if e[0] == "fechar"], [("fechar", "PRRT_1")])
         self.assertEqual([f["fechada"] for f in feito], [True, False])
+
+    def test_falha_no_meio_para_e_registra_o_que_ja_foi_feito(self):
+        # A1 do #267: o traceback não dizia o que já tinha sido postado
+        gh = GhQueFalha(3, paginas=[pagina([thread(1, USUARIO, False), thread(2, REVISOR, False),
+                                            thread(3, REVISOR, False)])])
+        vistos = []
+        with self.assertRaises(pr_threads.ErroResponder) as ctx:
+            pr_threads.responder(gh, 196, [{"thread": f"PRRT_{i}", "corpo": f"r{i}"} for i in (1, 2, 3)],
+                                 ao_registrar=vistos.append)
+        # escritas: responder 1, fechar 1, responder 2 (falha)
+        self.assertEqual([f["resultado"] for f in ctx.exception.feito], ["respondida", "falhou"])
+        self.assertEqual(ctx.exception.feito[-1]["passo"], "responder")
+        self.assertEqual(vistos, ctx.exception.feito)  # cada passo saiu na hora
+        self.assertFalse(any("PRRT_3" in str(e) for e in gh.escritas))
+
+    def test_falha_ao_fechar_diz_que_a_resposta_entrou(self):
+        gh = GhQueFalha(2, paginas=[pagina([thread(1, USUARIO, False)])])
+        with self.assertRaises(pr_threads.ErroResponder) as ctx:
+            pr_threads.responder(gh, 196, [{"thread": "PRRT_1", "corpo": "r1"}])
+        falha = ctx.exception.feito[-1]
+        self.assertEqual((falha["passo"], falha["postada"]), ("fechar", True))
+
+    def test_rodar_de_novo_nao_reposta_e_so_fecha(self):
+        # a rodada anterior postou "comentário 1" e caiu antes de fechar
+        gh = GhFalso(paginas=[pagina([thread(1, USUARIO, False, USUARIO)])])
+        feito = pr_threads.responder(gh, 196, [{"thread": "PRRT_1", "corpo": "comentário 1"}])
+        self.assertEqual([e for e in gh.escritas if e[0] == "POST"], [])
+        self.assertEqual(gh.escritas, [("fechar", "PRRT_1")])
+        self.assertEqual((feito[0]["resultado"], feito[0]["fechada"]), ("já respondida", True))
 
     def test_dry_run_nao_escreve(self):
         gh = GhFalso(paginas=[pagina([thread(1, USUARIO, False)])])
@@ -286,6 +351,47 @@ class Disparo(unittest.TestCase):
         self.assertIn("claude -p", out.getvalue())
         self.assertIn("--model sonnet", out.getvalue())
         self.assertEqual(gh.escritas, [])
+
+    def _fechar(self, argv, rev_list):
+        gh = GhFalso()
+        gh.ex = ExecutorFalso({"rev-list": rev_list})
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d) / "repo"
+            raiz.mkdir()
+            disparar.caminho_worktree(raiz, "resolve", 9).mkdir()
+            with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
+                codigo = disparar.main(argv, gh=gh, raiz=raiz)
+        removeu = any(e[:3] == ("git", "worktree", "remove") for e in gh.escritas)
+        return codigo, removeu, err.getvalue()
+
+    def test_fechar_recusa_commit_que_nao_subiu(self):
+        # A2 do #267: o worktree é destacado, e o remove deixava o commit só como objeto solto
+        codigo, removeu, err = self._fechar(["fechar", "9"], "abc123def456\n")
+        self.assertEqual(codigo, 3)
+        self.assertFalse(removeu)
+        self.assertIn("abc123def", err)
+        self.assertIn("--descartar", err)
+
+    def test_fechar_sem_commit_solto_remove(self):
+        self.assertEqual(self._fechar(["fechar", "9"], "")[:2], (0, True))
+
+    def test_fechar_descartar_remove_mesmo_com_commit_solto(self):
+        self.assertEqual(self._fechar(["fechar", "9", "--descartar"], "abc123\n")[:2], (0, True))
+
+
+class Permissoes(unittest.TestCase):
+    """A3 do #267: o que sai da máquina (push, resposta em thread, disparo) não é pré-aprovado."""
+
+    SETTINGS = KIT.parent / "settings.json"
+
+    @unittest.skipUnless(SETTINGS.exists(), "fora de um repositório instalado")
+    def test_allow_so_libera_os_scripts_de_leitura(self):
+        allow = json.loads(self.SETTINGS.read_text())["permissions"]["allow"]
+        do_kit = [a for a in allow if ".claude/pr/" in a]
+        self.assertTrue(do_kit)
+        for a in do_kit:
+            self.assertNotIn("*)", a.replace(" *)", ""), f"glob amplo no allow: {a}")
+            self.assertFalse(any(x in a for x in ("disparar", "responder", "remapear")), a)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,9 @@
 lucida #196, que tinha 114 threads.
 
 `responder` lê uma lista `[{"thread": "PRRT_…", "corpo": "…"}]`, posta cada resposta e fecha só as
-threads que o usuário do `gh` abriu. As de outro revisor ficam abertas para ele.
+threads que o usuário do `gh` abriu. As de outro revisor ficam abertas para ele. Cada passo sai numa
+linha assim que acontece; numa falha, ele para com saída 1, e rodar de novo não reposta a resposta que
+já é a última da thread.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _gh import GitHub, dono_e_nome  # noqa: E402
+from _gh import ErroGh, GitHub, dono_e_nome  # noqa: E402
 
 CONSULTA_THREADS = """
 query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
@@ -77,24 +79,60 @@ def separar(threads: list[dict], login: str, desde: str | None) -> dict:
     }
 
 
+def ja_respondida(t: dict, corpo: str, login: str) -> bool:
+    """A última palavra da thread já é esta resposta: uma rodada anterior postou e parou antes do fim."""
+    return t["ultimo"] == login and (t["ultima"] or "").strip() == corpo.strip()
+
+
 def responder(gh: GitHub, n: int, respostas: list[dict], fechar: bool = True,
-              dry_run: bool = False) -> list[dict]:
+              dry_run: bool = False, ao_registrar=None) -> list[dict]:
+    """Posta e fecha thread a thread. Cada passo vai para `ao_registrar` assim que acontece, para que
+    uma falha no meio não apague o que já foi feito. Rodar de novo é seguro: a resposta que já é a
+    última da thread não é postada outra vez, e só falta fechar."""
     por_id = {t["thread"]: t for t in listar(gh, n)}
     feito = []
+
+    def registrar(item: dict) -> None:
+        feito.append(item)
+        if ao_registrar:
+            ao_registrar(item)
+
     for r in respostas:
         t = por_id.get(r["thread"])
         if t is None:
-            feito.append({"thread": r["thread"], "resultado": "thread inexistente"})
+            registrar({"thread": r["thread"], "resultado": "thread inexistente"})
             continue
         fecha = fechar and t["do_usuario"] and not t["resolvida"]
-        if not dry_run:
-            gh.api(f"repos/{gh.repo}/pulls/{n}/comments/{t['comentario_id']}/replies", "POST",
-                   {"body": r["corpo"]})
+        repetida = ja_respondida(t, r["corpo"], gh.login)
+        item = {"thread": t["thread"], "abriu": t["abriu"],
+                "resultado": "já respondida" if repetida else "respondida", "fechada": False}
+        if dry_run:
+            registrar(dict(item, fechada=fecha))
+            continue
+        postada = repetida
+        try:
+            if not repetida:
+                gh.api(f"repos/{gh.repo}/pulls/{n}/comments/{t['comentario_id']}/replies", "POST",
+                       {"body": r["corpo"]})
+                postada = True
             if fecha:
                 gh.graphql(FECHAR, {"id": t["thread"]})
-        feito.append({"thread": t["thread"], "resultado": "respondida",
-                      "fechada": fecha, "abriu": t["abriu"]})
+                item["fechada"] = True
+        except ErroGh as e:
+            # a resposta pode ter entrado e o fechamento não: o registro diz em que passo parou
+            registrar(dict(item, resultado="falhou", postada=postada,
+                           passo="fechar" if postada else "responder", erro=str(e)))
+            raise ErroResponder(feito) from e
+        registrar(item)
     return feito
+
+
+class ErroResponder(Exception):
+    """Falha no meio do `responder`; `feito` traz cada thread até a que falhou, inclusive."""
+
+    def __init__(self, feito: list[dict]):
+        super().__init__(feito[-1].get("erro", "falha") if feito else "falha")
+        self.feito = feito
 
 
 # --- remapear ----------------------------------------------------------------------------------------
@@ -146,8 +184,15 @@ def main(argv=None) -> int:
         print(json.dumps(separar(listar(gh, args.n), gh.login, desde), ensure_ascii=False, indent=1))
     elif args.cmd == "responder":
         respostas = json.loads(Path(args.arquivo).read_text())
-        for f in responder(gh, args.n, respostas, not args.sem_fechar, args.dry_run):
-            print(json.dumps(f, ensure_ascii=False))
+
+        def imprimir(item: dict) -> None:
+            print(json.dumps(item, ensure_ascii=False), flush=True)
+        try:
+            responder(gh, args.n, respostas, not args.sem_fechar, args.dry_run, imprimir)
+        except ErroResponder as e:
+            print(f"[responder] parou na thread {e.feito[-1]['thread']}: {e}. As linhas acima são o que "
+                  "já foi feito; rodar de novo não reposta o que já entrou.", file=sys.stderr)
+            return 1
     else:
         antes = gh.git("show", f"{args.de}:{args.citado}").splitlines()
         depois = gh.git("show", f"{args.para}:{args.citado}").splitlines()

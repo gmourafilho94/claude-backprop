@@ -71,10 +71,17 @@ limpa, num branch, e com commit e PR revisado **lá**:
 4. **Comando que já existe com o mesmo nome?** Compare antes de sobrescrever. O `/review-pr` **não** é
    tocado. Se ele não pagina as threads (`first: 50`), proponha a correção no mesmo PR, como sugestão ao
    time.
-5. **`settings.json`:** nada obrigatório. O disparo leva a própria lista de ferramentas. Se o `allow` do
-   repositório não libera `python3 .claude/pr/*`, acrescente para a sessão do autor.
-6. **Critério de pronto:** `python3 -m unittest discover -s .claude/pr/tests` verde, e
-   `python3 .claude/pr/preflight_pr.py <um PR aberto>` com a base `OK`.
+5. **`settings.json`:** nada obrigatório. O disparo leva a própria lista de ferramentas. Para a sessão do
+   autor, libere **só os scripts de leitura**: `python3 .claude/pr/preflight_pr.py *`,
+   `python3 .claude/pr/pr_estado.py *`, `python3 .claude/pr/pr_threads.py listar *` e
+   `python3 .claude/pr/_gh.py config`. **Nunca** `python3 .claude/pr/*`: ele pré-aprova o
+   `disparar.py retomar --com-push`, que faz push e posta nas threads, e o pedido de permissão é a
+   confirmação do usuário (A3 do lucida #267; o teste `Permissoes` confere).
+6. **Testes no portão do repositório:** uma tarefa `pr:test`
+   (`python3 -m unittest discover -s .claude/pr/tests -t .claude/pr/tests`) chamada pelo `check` e um
+   passo no CI. Sem isso, a suíte só roda à mão (A5 do lucida #267).
+7. **Critério de pronto:** `task pr:test` verde, e `python3 .claude/pr/preflight_pr.py <um PR aberto>`
+   com a base `OK`.
 
 ## Primeiro uso, e o que medir
 

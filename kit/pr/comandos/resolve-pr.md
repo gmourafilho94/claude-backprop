@@ -45,7 +45,8 @@ Com as respostas do usuário:
    Abra as issues dos marcadores aprovados daqui (`gh issue create`, nunca com rótulo proibido pelo
    config) e ponha os números na mensagem, para a sessão trocar os marcadores.
 2. Retome, em segundo plano:
-   `python3 .claude/pr/disparar.py retomar <n> <arquivo> --executar`, com `--com-push` só se o push foi
+   `python3 .claude/pr/disparar.py retomar <n> <arquivo> --executar` (o settings não pré-aprova o
+   `disparar.py`: o pedido de permissão é a confirmação do usuário), com `--com-push` só se o push foi
    autorizado. Sem essa flag, a sessão retomada não tem a permissão do push nem do `responder`.
 3. Apresente o que foi postado, quantas threads foram fechadas, quais ficaram abertas (as de outro
    revisor) e o **comando de merge**. O merge é do usuário: não o execute.
@@ -54,3 +55,7 @@ Com as respostas do usuário:
 
 `python3 .claude/pr/disparar.py fechar <n>`: remove os worktrees e o lock desta sessão. Os relatos ficam
 em `.claude/reviews/`, e a próxima rodada os lê.
+
+Se o worktree tem commit que não subiu (a rodada parou antes do push), o `fechar` recusa (saída 3) e lista
+os SHAs. Mostre isso ao usuário: ou ele retoma com o push, ou autoriza perder a rodada, e só então rode
+`fechar <n> --descartar`.

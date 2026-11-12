@@ -4,7 +4,7 @@
     disparar.py preflight <n>                     [--executar]
     disparar.py resolve <n>                       [--executar]
     disparar.py retomar <n> <arquivo-com-a-resposta> [--com-push] [--executar]
-    disparar.py fechar <n>
+    disparar.py fechar <n> [--descartar]
 
 Roda no checkout principal do repositório. Faz a parte mecânica e chama `claude -p` num worktree do head:
 
@@ -172,6 +172,13 @@ def preparar_worktree(gh: GitHub, tipo: str, n: int, pr: dict, raiz: Path) -> Pa
     return wt
 
 
+def commits_fora_do_remoto(gh: GitHub, wt: Path) -> list[str]:
+    """Os commits do worktree que nenhum ref remoto alcança. O worktree é destacado, então o
+    `git worktree remove` os deixaria só como objeto solto, sem aviso."""
+    saida = gh.ex.rodar(["git", "-C", str(wt), "rev-list", "HEAD", "--not", "--remotes"])
+    return saida.split()
+
+
 def _ancestral(gh: GitHub, wt: Path, local: str, pr: dict) -> bool:
     try:
         gh.ex.rodar(["git", "-C", str(wt), "merge-base", "--is-ancestor", local, pr["headRefOid"]])
@@ -224,6 +231,8 @@ def main(argv=None, gh: GitHub | None = None, raiz: Path | None = None) -> int:
     t = sub.add_parser("retomar"); t.add_argument("n", type=int); t.add_argument("arquivo")
     t.add_argument("--com-push", action="store_true")
     f = sub.add_parser("fechar"); f.add_argument("n", type=int)
+    f.add_argument("--descartar", action="store_true",
+                   help="remove mesmo com commit que não subiu (perde a rodada parada antes do push)")
     for s in (p, r, t):
         s.add_argument("--executar", action="store_true")
     args = ap.parse_args(argv)
@@ -234,10 +243,19 @@ def main(argv=None, gh: GitHub | None = None, raiz: Path | None = None) -> int:
 
     try:
         if args.tipo == "fechar":
-            for tipo in ("resolve", "preflight"):
-                wt = caminho_worktree(raiz, tipo, args.n)
-                if wt.exists():
-                    gh.git("worktree", "remove", str(wt))
+            wts = [w for w in (caminho_worktree(raiz, t, args.n) for t in ("resolve", "preflight"))
+                   if w.exists()]
+            if not args.descartar:
+                gh.git("fetch", "-q", "origin")
+                for wt in wts:
+                    soltos = commits_fora_do_remoto(gh, wt)
+                    if soltos:
+                        raise Recusa(f"o worktree {wt} tem {len(soltos)} commit(s) que não subiram "
+                                     f"({', '.join(c[:9] for c in soltos)}): é a rodada parada antes do "
+                                     "push. Retome com `retomar --com-push`, ou rode `fechar --descartar` "
+                                     "para perder esses commits")
+            for wt in wts:
+                gh.git("worktree", "remove", str(wt))
             lock = reviews / f"pr-{args.n}.lock"
             if lock.exists() and "session: resolve-pr" in lock.read_text():
                 lock.unlink()
