@@ -136,6 +136,13 @@ pode quebrar — o mesmo formato dos outros repos.
   `python3 .claude/hooks/confrontar.py {{.CLI_ARGS}}`. Na mesma saída, o `status:` veio com o comentário
   do frontmatter colado: é a `campo()` de novo.
 
+  **Da M-0007 do `unifast_databricks` (2026-11-12), três reincidências e uma nova:**
+  - `confrontar.py:69` deu DIVERGE falso com `arquivo::teste` em `testes:` (o formato pytest, de novo);
+  - o hook de escopo leu um `# comentário` no `arquivos:` como parte do caminho (a `campo()`, de novo);
+  - o `auto-test-runner.sh` passou `.pyc` ao pytest outra vez;
+  - **nova:** a edição de `.ipynb` gera diff cosmético (metadados e formatação de células) além da
+    mudança pedida, o que suja o diff lido no confronto. Falta regra ou hook para notebook.
+
   **Do `orbit`, M-0012..M-0015 (2026-11-11/12):**
   - o hook de escopo une o `arquivos:` de todas as fichas `em-execucao`. Duas fichas em paralelo só
     ficam separadas se os conjuntos de arquivos forem disjuntos;
