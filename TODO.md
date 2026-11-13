@@ -579,6 +579,14 @@ pode quebrar — o mesmo formato dos outros repos.
     item da tabela, e o `responder` saber responder fora de thread. Nota da mesma manhã: quando a retomada traz
     no prompt «peça a revisão de novo», a sessão pede pela API REST e o classificador deixa (4 de 4). O
     `POST` só é recusado rodado daqui.
+  - **A revisão do #267 entrou no kit (2026-11-12, `9297bdb` aqui, `861f115` no lucida).** O Álvaro pediu
+    seis mudanças em 27/10, e o PR ficou parado 16 dias. Agora o `responder` registra cada passo e pode ser
+    rodado de novo sem repostar, o `fechar` recusa worktree com commit que não subiu, o allow libera só os
+    scripts de leitura, o texto da thread é tratado como dado de terceiro, e o `task pr:test` entra no
+    `check` e no CI. Falta: a reaprovação do #267 e o merge (Gabriel). Medido na mesma sessão:
+    `gh pr edit --add-reviewer` falha (o GraphQL dele ainda lê o `projectCards`, do Projects clássico, que foi
+    descontinuado), e o `POST .../requested_reviewers` funciona. O item da retomada que pede a revisão de
+    novo tem que usar o REST.
 - **O lucida não tem o `kit/implantacao` (2026-10-19/20).** Para ler os logs de staging (cadastro com Google
   e e-mail de verificação), a proposta foi seguir o Resultados: token de projeto restrito a `staging` em
   `~/.config/claude-implantacao/RAILWAY_TOKEN_LUCIDA_STAGING` e o kit instalado por sessão interativa lá.

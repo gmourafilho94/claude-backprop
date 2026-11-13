@@ -122,6 +122,32 @@ HEAD.
 **Enquanto não há mecanismo.** É combinado entre sessões, sem trava no repositório alvo. Candidato:
 uma `task e2e` que tome um lock do banco.
 
+## Worktree parado guarda trabalho que ninguém vê
+
+**O quê.** O lucida chegou a 21 worktrees em 2026-11-12. Dezesseis eram de PRs já mesclados. O que
+estava parado só existia nesta máquina e nenhuma outra sessão via:
+- o rascunho de um ADR do KC, nove dias sem commit;
+- uma auditoria de 13/10 que não estava no git;
+- um stash de 01/10.
+
+O ADR tinha sido escrito como 0027, e nesse meio-tempo outro PR mesclou um ADR-0027: um rascunho em
+worktree, sem push, não reserva número.
+
+**O que funcionou.** O levantamento passou por cada worktree, com quatro verificações:
+- o estado do PR do branch;
+- `git status --porcelain`;
+- `git rev-list @{u}..HEAD`;
+- para as sobras, a comparação com o branch do PR que as levou (`git diff <branch> -- <arquivo>`,
+  `git cherry`).
+
+Assim sobrou só o que era de fato inédito, e isso foi para um PR único (lucida #387). Depois foram
+removidos os worktrees, o branch e o stash. Duas sobras eram cópia de um PR (uma versão anterior ao
+rebase), e uma nota do stash já tinha virado runbook por outro caminho.
+
+**Enquanto não há mecanismo.** No fim da sessão, trabalho local que vale vira commit e push num branch
+ou num PR de rascunho. Worktree de PR mesclado sai na limpeza seguinte. Candidato: o
+`task rodada:capturar` listar os worktrees do repositório alvo, com o estado do PR e o que não subiu.
+
 ## Comando com `allowed-tools` no `-p`
 
 No lucida, de 2026-10-19 a 2026-10-21, o `/contract-new`, o `/grill-me`, o `/flow-bugfix` e o
