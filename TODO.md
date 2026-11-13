@@ -130,6 +130,26 @@ pode quebrar — o mesmo formato dos outros repos.
   - o formato pytest `arquivo::nome` em `testes:` precisa valer, ao lado do `arquivo > describe > it`;
   - o `auto-test-runner.sh` passou `.pyc` de `__pycache__` ao pytest («no tests ran») e bloqueou a edição.
 
+  **Da M-0003 do `unifast_databricks` (2026-11-11):** a task `confrontar` do `Taskfile.yml` não repassa
+  `{{.CLI_ARGS}}`. `task confrontar -- M-0003` ignora o id, procura só fichas `em-execucao`/`confrontada`
+  e responde «Nenhuma mudança em execução». O kit precisa do alvo como
+  `python3 .claude/hooks/confrontar.py {{.CLI_ARGS}}`. Na mesma saída, o `status:` veio com o comentário
+  do frontmatter colado: é a `campo()` de novo.
+
+  **Do `orbit`, M-0012..M-0015 (2026-11-11/12):**
+  - o hook de escopo une o `arquivos:` de todas as fichas `em-execucao`. Duas fichas em paralelo só
+    ficam separadas se os conjuntos de arquivos forem disjuntos;
+  - subagente (`react-frontend`, M-0014) editou por Bash (`cat >>`, `cp`), mesmo com a regra no prompt
+    da sessão. A regra precisa ir no prompt de cada subagente, ou o Bash precisa de hook;
+  - o `auto-test-runner.sh` dá «BLOQUEADO» falso em `.html`;
+  - `--resume` de sessão longa para um ajuste pequeno custou US$ 14,23 (só tirar os `TEXTO:`).
+    Para ajuste pequeno, sessão nova com o contexto no prompt;
+  - a sessão `claude -p` não tem web. Fato externo (preço, política de dados) é o orchestrator quem
+    mede e entrega num arquivo, como no `m0013-medidos.md`;
+  - o CI do template: o `upload-artifact` travou depois dos testes verdes e segurou o deploy (Railway
+    com «Wait for CI»). O passo das capturas fica com `if: failure()`, `timeout-minutes` e
+    `continue-on-error` (`orbit` `f8d7d29`).
+
   **Duas peças a levar para o kit:**
   - `config.json -> git_push: "branch-de-trabalho"` no `guard-dangerous-commands.py`, para repositório
     com fluxo de branch e PR. Bloqueia main/master, `--force`/`+ref`, `--delete`/`:ref`,

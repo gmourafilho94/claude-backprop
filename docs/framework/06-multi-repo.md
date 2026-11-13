@@ -160,6 +160,10 @@ cd ~/repositories/<repo> && CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
   foi o certo. Saída: o Gabriel autorizou o orchestrator a copiar, e a cópia foi conferida por
   `diff -r` antes do commit lá. Artefato externo (desenho, contrato de terceiro) chega por cópia
   daqui com autorização, ou pelo terminal do Gabriel.
+- **O `-p` não lê artifact do claude.ai.** No `crm-pdca-azcon` (ADR-0024, 2026-11-11), a sessão tentou
+  abrir a pauta citada no prompt, e a leitura foi recusada por permissão. A sessão seguiu só com o que o
+  prompt dizia, e foi o certo. Saída: quem lê a pauta é o orchestrator (`ArtifactData list` na coleção das
+  respostas), e o disparo leva as respostas literais e as recomendações. O link vai só como referência.
 - **A sonda mais barata, num repositório sem remote:** `cat .env`, recusado pelo guard (desenho 0007).
 - **Disparos em paralelo: quem espera é um comando à parte.** No lucida (outubro de 2026), um comando em
   fundo que lançava cinco sessões com `&` voltou na hora, e a notificação de fim chegou antes de
