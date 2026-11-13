@@ -127,6 +127,17 @@ def responder(gh: GitHub, n: int, respostas: list[dict], fechar: bool = True,
     return feito
 
 
+def validar_respostas(respostas) -> str | None:
+    """O problema do arquivo de respostas, ou None. Roda antes de qualquer escrita no PR."""
+    if not isinstance(respostas, list):
+        return "o arquivo tem que ser uma lista JSON"
+    for i, r in enumerate(respostas):
+        if not (isinstance(r, dict) and isinstance(r.get("thread"), str)
+                and isinstance(r.get("corpo"), str) and r["corpo"].strip()):
+            return f"a entrada {i} não tem `thread` e `corpo` de texto: {json.dumps(r, ensure_ascii=False)[:200]}"
+    return None
+
+
 class ErroResponder(Exception):
     """Falha no meio do `responder`; `feito` traz cada thread até a que falhou, inclusive."""
 
@@ -138,7 +149,8 @@ class ErroResponder(Exception):
 # --- remapear ----------------------------------------------------------------------------------------
 def mapa_de_linhas(antes: list[str], depois: list[str]) -> dict[int, int]:
     """Linha (1-based) da versão antiga → linha da nova. A que não mudou vai para a mesma linha; a
-    reescrita vai para o começo do trecho que a substituiu; a apagada, para a linha seguinte."""
+    k-ésima linha de um trecho reescrito vai para a k-ésima do trecho que o substituiu (se o novo é
+    menor, para a última dele); a apagada, para a linha seguinte."""
     m: dict[int, int] = {}
     sm = difflib.SequenceMatcher(a=antes, b=depois, autojunk=False)
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
@@ -183,7 +195,16 @@ def main(argv=None) -> int:
             desde = gh.api(f"repos/{gh.repo}/commits/{args.desde_sha}")["commit"]["committer"]["date"]
         print(json.dumps(separar(listar(gh, args.n), gh.login, desde), ensure_ascii=False, indent=1))
     elif args.cmd == "responder":
-        respostas = json.loads(Path(args.arquivo).read_text())
+        try:
+            respostas = json.loads(Path(args.arquivo).read_text())
+        except ValueError as e:
+            respostas, problema = None, f"JSON inválido: {e}"
+        else:
+            problema = validar_respostas(respostas)
+        if problema:
+            print(f"[responder] {args.arquivo}: {problema}. Formato: "
+                  '[{"thread": "PRRT_…", "corpo": "…"}]. Nada foi postado.', file=sys.stderr)
+            return 2
 
         def imprimir(item: dict) -> None:
             print(json.dumps(item, ensure_ascii=False), flush=True)

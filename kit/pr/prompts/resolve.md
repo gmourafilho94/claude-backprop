@@ -21,7 +21,8 @@ aos subagentes, passe esta mesma ressalva.
 1. **Base.** `git fetch origin` e veja se o PR está atrás da base (`gh pr view {{PR}} --json
    baseRefName,mergeable`). Se houver conflito ou a base andou, atualize **por merge**
    (`git merge origin/<base>`), nunca por rebase, porque as threads citam SHAs. Conflito que não é
-   mecânico vira pergunta.
+   mecânico vira pergunta. Se o merge mudou o lockfile, rode a instalação do config
+   (`python3 {{KIT}}/_gh.py config` → `instalacao`, o mesmo comando, sem variação) antes de verificar.
 2. **Threads.** `python3 {{KIT}}/pr_threads.py listar {{PR}}` (pagina até o fim). Atenda as `novas` e as
    `fechadas_sem_resposta`. As que já têm resposta do usuário depois do último comentário do revisor
    estão atendidas.

@@ -56,6 +56,7 @@ def resumo(pr: dict, login: str) -> dict:
         "ci": ci(pr.get("statusCheckRollup") or []),
         "mergeable": pr.get("mergeable"),
         "aprovado": pr.get("reviewDecision") == "APPROVED",
+        "rascunho": bool(pr.get("isDraft")),
     }
 
 
@@ -70,8 +71,11 @@ def eventos(antes: dict, agora: dict, n: int) -> list[dict]:
             ev.append("ci_vermelho")
         if agora["mergeable"] == "CONFLICTING" and antes.get("mergeable") != "CONFLICTING":
             ev.append("conflito")
-        if agora["aprovado"] and agora["mergeable"] == "MERGEABLE" and not (
-                antes.get("aprovado") and antes.get("mergeable") == "MERGEABLE"):
+        # rascunho aprovado não mescla (o PUT .../merge devolve 405): o aviso espera o "pronto"
+        pronto = agora["aprovado"] and agora["mergeable"] == "MERGEABLE" and not agora["rascunho"]
+        estava = (antes.get("aprovado") and antes.get("mergeable") == "MERGEABLE"
+                  and not antes.get("rascunho"))
+        if pronto and not estava:
             ev.append("aprovado")
     elif agora["revisor"] and agora["head"] != antes.get("head"):
         ev.append("commit_novo")

@@ -58,10 +58,15 @@ class GhFalso(GitHub):
 class ExecutorFalso:
     """O `gh.ex` dos comandos locais de git; devolve a saída gravada para o primeiro argumento que casar."""
 
-    def __init__(self, saidas=None):
+    def __init__(self, saidas=None, falha_em=None):
         self.saidas = saidas or {}
+        self.falha_em = falha_em
+        self.chamadas: list[tuple] = []
 
-    def rodar(self, args, **_):
+    def rodar(self, args, cwd=None, **_):
+        self.chamadas.append((tuple(args), cwd))
+        if self.falha_em and self.falha_em in args:
+            raise ErroGh("saída 1")
         for chave, saida in self.saidas.items():
             if chave in args:
                 return saida
@@ -166,6 +171,20 @@ class Threads(unittest.TestCase):
         self.assertEqual(gh.escritas, [("fechar", "PRRT_1")])
         self.assertEqual((feito[0]["resultado"], feito[0]["fechada"]), ("já respondida", True))
 
+    def test_respostas_fora_do_formato_param_antes_de_postar(self):
+        # A11 do #267
+        self.assertIsNone(pr_threads.validar_respostas([{"thread": "PRRT_1", "corpo": "ok"}]))
+        for ruim in ({"thread": "PRRT_1"}, [{"thread": "PRRT_1"}], [{"thread": "PRRT_1", "corpo": " "}],
+                     ["PRRT_1"], [{"thread": 1, "corpo": "x"}]):
+            self.assertIsNotNone(pr_threads.validar_respostas(ruim), ruim)
+        with tempfile.TemporaryDirectory() as d:
+            arq = Path(d) / "respostas.json"
+            for conteudo in ('[{"thread": "PRRT_1", "corpo": "ok"}, {"corpo": "sem thread"}]', "não é json"):
+                arq.write_text(conteudo)
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(pr_threads.main(["responder", "196", str(arq)]), 2)
+                self.assertIn("Nada foi postado", err.getvalue())
+
     def test_dry_run_nao_escreve(self):
         gh = GhFalso(paginas=[pagina([thread(1, USUARIO, False)])])
         pr_threads.responder(gh, 196, [{"thread": "PRRT_1", "corpo": "x"}], dry_run=True)
@@ -184,6 +203,11 @@ class Remapear(unittest.TestCase):
         self.assertEqual(m[4], 6)
         self.assertEqual(m[5], 7)   # apagada → a linha seguinte
         self.assertEqual(m[6], 7)
+
+    def test_reescrita_de_varias_linhas_vai_linha_a_linha(self):
+        # A10 do #267: trecho de 3 linhas reescrito em 2; a k-ésima vai para a k-ésima, a sobra para a última
+        m = pr_threads.mapa_de_linhas(["a", "x1", "x2", "x3", "z"], ["a", "y1", "y2", "z"])
+        self.assertEqual([m[2], m[3], m[4], m[5]], [2, 3, 3, 4])
 
     def test_texto(self):
         m = pr_threads.mapa_de_linhas(self.ANTES, self.DEPOIS)
@@ -252,6 +276,13 @@ class Estado(unittest.TestCase):
         anterior, _ = pr_estado.ler(GhFalso(prs=antes), {})
         _, evs = pr_estado.ler(GhFalso(prs=agora), anterior)
         return [(e["pr"], e["evento"], e["acao"]) for e in evs]
+
+    def test_rascunho_aprovado_so_avisa_quando_fica_pronto(self):
+        # A8 do #267: o PUT .../merge devolve 405 em rascunho
+        rascunho = dict(self.pr(decisao="APPROVED"), isDraft=True)
+        self.assertEqual(self.rodar([self.pr()], [rascunho]), [])
+        self.assertEqual(self.rodar([rascunho], [self.pr(decisao="APPROVED")]),
+                         [(1, "aprovado", "avisar_merge")])
 
     def test_primeira_leitura_sem_evento(self):
         self.assertEqual(pr_estado.ler(GhFalso(prs=[self.pr(revisoes=3)]), {})[1], [])
@@ -377,6 +408,63 @@ class Disparo(unittest.TestCase):
 
     def test_fechar_descartar_remove_mesmo_com_commit_solto(self):
         self.assertEqual(self._fechar(["fechar", "9", "--descartar"], "abc123\n")[:2], (0, True))
+
+    CFG = {"instalacao": "pnpm install --frozen-lockfile"}
+    PR = {"headRefOid": "h1"}
+
+    def _preparar(self, ex):
+        gh = GhFalso()
+        gh.ex = ex
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d) / "repo"
+            raiz.mkdir()
+            wt = disparar.preparar_worktree(gh, "resolve", 9, self.PR, raiz, self.CFG)
+            return gh, wt
+
+    def test_worktree_novo_do_resolve_e_instalado(self):
+        # A7 do #267: sem node_modules, o `task check` da sessão morria no typecheck
+        ex = ExecutorFalso()
+        gh, wt = self._preparar(ex)
+        self.assertIn((("pnpm", "install", "--frozen-lockfile"), str(wt)), ex.chamadas)
+        self.assertIn(("git", "worktree", "add", "--detach", str(wt), "h1"), gh.escritas)
+        fs = disparar.ferramentas("resolve", dict(self.CFG, verificacao="task check"), "feat/x", False)
+        self.assertIn("Bash(pnpm install --frozen-lockfile)", fs)
+        self.assertNotIn("Bash(pnpm install --frozen-lockfile)", disparar.ferramentas("preflight", self.CFG, "x", False))
+
+    def test_instalacao_que_falha_recusa_o_disparo(self):
+        with self.assertRaises(disparar.Recusa):
+            self._preparar(ExecutorFalso(falha_em="install"))
+
+    def test_sem_instalacao_no_config_nao_instala(self):
+        gh = GhFalso()
+        gh.ex = ExecutorFalso()
+        with tempfile.TemporaryDirectory() as d:
+            disparar.preparar_worktree(gh, "resolve", 9, self.PR, Path(d), {})
+        self.assertEqual(gh.ex.chamadas, [])
+
+    def _retomar(self, estado):
+        gh = GhFalso(pr={"author": {"login": USUARIO}, "state": "OPEN", "headRefName": "x",
+                         "headRefOid": "h", "baseRefName": "staging"})
+        with tempfile.TemporaryDirectory() as d:
+            raiz = Path(d) / "repo"
+            (raiz / ".claude" / "reviews").mkdir(parents=True)
+            (Path(d) / "msg.md").write_text("push autorizado")
+            if estado is not None:
+                (raiz / ".claude" / "reviews" / "pr-9-resolve.json").write_text(json.dumps(estado))
+            with redirect_stderr(io.StringIO()) as err, redirect_stdout(io.StringIO()):
+                codigo = disparar.main(["retomar", "9", str(Path(d) / "msg.md")], gh=gh, raiz=raiz)
+        return codigo, err.getvalue()
+
+    def test_retomar_sem_rodada_anterior_recusa(self):
+        # A9 do #267
+        codigo, err = self._retomar(None)
+        self.assertEqual(codigo, 3)
+        self.assertIn("comece com `resolve`", err)
+
+    def test_retomar_depois_do_fechar_recusa(self):
+        codigo, err = self._retomar({"session_id": "s", "worktree": "/nao/existe/repo-resolve-pr-9"})
+        self.assertEqual(codigo, 3)
+        self.assertIn("não existe mais", err)
 
 
 class Permissoes(unittest.TestCase):

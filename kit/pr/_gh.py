@@ -21,8 +21,8 @@ class Executor:
     def __init__(self, cwd: str | None = None):
         self.cwd = cwd
 
-    def rodar(self, args: list[str], entrada: str | None = None, aceitar=(0,)) -> str:
-        p = subprocess.run(args, cwd=self.cwd, input=entrada, capture_output=True, text=True)
+    def rodar(self, args: list[str], entrada: str | None = None, aceitar=(0,), cwd: str | None = None) -> str:
+        p = subprocess.run(args, cwd=cwd or self.cwd, input=entrada, capture_output=True, text=True)
         if p.returncode not in aceitar:
             raise ErroGh(f"{' '.join(args[:4])}…: {p.stderr.strip()[:400]}")
         return p.stdout

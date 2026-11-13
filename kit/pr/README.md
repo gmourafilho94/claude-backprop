@@ -64,6 +64,10 @@ limpa, num branch, e com commit e PR revisado **lá**:
      repositório pode ser justamente a errada — no lucida é a `main`, e os PRs miram a `staging`);
    - `ci_eventos` e `ci_ignora`: copiados do `on:` do workflow de CI (`paths-ignore`);
    - `verificacao`: a tarefa que o escritor roda (`task check`, `pnpm test:unit`…);
+   - `instalacao`: o comando que põe as dependências no worktree do resolve antes do disparo
+     (`pnpm install --frozen-lockfile`, `uv sync`…). Sem ele, o worktree novo não tem as pastas
+     ignoradas e a verificação morre na primeira rodada (A7 do lucida #267). Vazio só em repositório
+     sem dependência instalada;
    - `portas`: as portas fixas da suíte;
    - `rotulos_proibidos`: no lucida, `agent`;
    - `limite_linhas`: opcional; sem ele, o tamanho só é relatado.

@@ -4,6 +4,7 @@
     "ci_eventos": ["opened", "synchronize", "reopened", "edited"],
     "ci_ignora": ["*.md"],
     "verificacao": "task check",
+    "instalacao": "pnpm install --frozen-lockfile",
     "portas": [27018],
     "rotulos_proibidos": ["agent"],
     "limite_linhas": null

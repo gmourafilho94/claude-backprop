@@ -102,6 +102,9 @@ def ferramentas(tipo: str, cfg: dict, branch: str | None, com_push: bool) -> lis
                "Bash(git merge *)", f"Bash({kit}/pr_threads.py remapear *)"]
         if cfg.get("verificacao"):
             fs.append(f"Bash({cfg['verificacao']}*)")
+        if cfg.get("instalacao"):
+            # o merge da base pode mudar o lockfile; a sessão reinstala com o mesmo comando
+            fs.append(f"Bash({cfg['instalacao']})")
         if com_push:
             # só na retomada com o aval: o push do head para o branch do PR e as respostas
             fs += [f"Bash(git push origin HEAD:{branch})", f"Bash({kit}/pr_threads.py responder *)"]
@@ -153,11 +156,26 @@ def gravar_lock(raiz: Path, n: int, worktree: Path, head: str) -> None:
         f"started_at: {dt.datetime.now().astimezone().isoformat(timespec='seconds')}\n")
 
 
-def preparar_worktree(gh: GitHub, tipo: str, n: int, pr: dict, raiz: Path) -> Path:
+def instalar(gh: GitHub, wt: Path, cfg: dict) -> None:
+    """As dependências do worktree, antes do disparo. O worktree novo não tem as pastas ignoradas pelo git
+    (`node_modules`…), e a sessão disparada não as instala sozinha: o `-p` nega o que não está no
+    `--allowedTools`, e o `settings.json` de um worktree que nunca foi aberto à mão é ignorado."""
+    cmd = cfg.get("instalacao")
+    if not cmd:
+        return
+    try:
+        gh.ex.rodar(shlex.split(cmd), cwd=str(wt))
+    except ErroGh as e:
+        raise Recusa(f"a instalação no worktree {wt} falhou ({cmd}): {e}") from e
+
+
+def preparar_worktree(gh: GitHub, tipo: str, n: int, pr: dict, raiz: Path, cfg: dict | None = None) -> Path:
     wt = caminho_worktree(raiz, tipo, n)
     gh.git("fetch", "-q", "origin", f"pull/{n}/head")
     if not wt.exists():
         gh.git("worktree", "add", "--detach", str(wt), pr["headRefOid"])
+        if tipo == "resolve":
+            instalar(gh, wt, cfg or {})
         return wt
     sujo = gh.ex.rodar(["git", "-C", str(wt), "status", "--porcelain"]).strip()
     if sujo:
@@ -169,6 +187,8 @@ def preparar_worktree(gh: GitHub, tipo: str, n: int, pr: dict, raiz: Path) -> Pa
             if not _ancestral(gh, wt, local, pr):
                 raise Recusa(f"o worktree {wt} tem commit que não está no PR; use `retomar` ou descarte")
         gh.ex.rodar(["git", "-C", str(wt), "checkout", "-q", "--detach", pr["headRefOid"]])
+    if tipo == "resolve":
+        instalar(gh, wt, cfg or {})
     return wt
 
 
@@ -263,7 +283,13 @@ def main(argv=None, gh: GitHub | None = None, raiz: Path | None = None) -> int:
             return 0
 
         if args.tipo == "retomar":
-            estado = json.loads((reviews / f"pr-{args.n}-resolve.json").read_text())
+            arq_estado = reviews / f"pr-{args.n}-resolve.json"
+            if not arq_estado.exists():
+                raise Recusa(f"o PR #{args.n} não tem rodada de resolve para retomar; comece com `resolve`")
+            estado = json.loads(arq_estado.read_text())
+            if not Path(estado.get("worktree", "")).is_dir():
+                raise Recusa(f"o worktree da rodada ({estado.get('worktree')}) não existe mais (o `fechar` "
+                             "o removeu?); comece outra rodada com `resolve`")
             pr = conferir_papel(gh, args.n)
             arq = _agentes_tmp("resolve")
             cmd = comando("resolve", Path(args.arquivo).read_text(), arq,
@@ -277,7 +303,7 @@ def main(argv=None, gh: GitHub | None = None, raiz: Path | None = None) -> int:
             if args.tipo == "resolve":
                 conferir_lock(raiz, args.n, wt)
             if args.executar:
-                wt = preparar_worktree(gh, args.tipo, args.n, pr, raiz)
+                wt = preparar_worktree(gh, args.tipo, args.n, pr, raiz, cfg)
                 if args.tipo == "resolve":
                     gravar_lock(raiz, args.n, wt, pr["headRefOid"])
             valores = {"PR": str(args.n), "KIT": str(KIT)}
