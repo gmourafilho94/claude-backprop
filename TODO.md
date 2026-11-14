@@ -568,8 +568,13 @@ pode quebrar — o mesmo formato dos outros repos.
     do compose do Resultados. Falta registrar as portas fixas da frota.
   - O `/review-pr` do lucida só revisa. Atender revisão no PR próprio (aplicar, responder, fechar) é outro
     fluxo, feito à mão daqui três vezes (memória `resolver-revisao-de-pr`). Virou o `kit/pr/` (desenho 0009,
-    2026-10-16). Falta: instalar no lucida por sessão interativa lá, com PR revisado pelo time (README do
-    kit), e medir o primeiro PR depois disso.
+    2026-10-16). Instalado no lucida pelo #267, mesclado em 2026-11-13. **Desde 2026-11-13 o lucida é tocado
+    por outro sócio**: a medição do primeiro PR com o kit instalado não sai mais desta mesa; os itens abaixo
+    que dependem de rodada no lucida esperam outro alvo (ou o relato do sócio).
+  - **Vigia improvisado: `gh pr list --author <login>` volta vazio no lucida (2026-11-13).** Um laço de
+    vigia feito à mão passou 3 h sem ver PR nenhum e perdeu a aprovação do #267. O `pr_estado.py` do kit
+    filtra o autor no Python e não é afetado; a regra para script avulso é a mesma: filtrar no `jq` e rodar
+    o laço uma vez à mão antes de deixar em background.
   - **A primeira leitura do `pr_estado.py` engole o estado que já pede ação (lucida #199, 2026-10-20).** A
     aprovação da rodada 2 chegou minutos antes de a vigia gravar a base, e as duas voltas seguintes não
     acusaram nada. Só vi a aprovação conferindo o PR direto. Falta: a primeira leitura emitir os PRs que já
@@ -610,7 +615,8 @@ pode quebrar — o mesmo formato dos outros repos.
     seis mudanças em 27/10, e o PR ficou parado 16 dias. Agora o `responder` registra cada passo e pode ser
     rodado de novo sem repostar, o `fechar` recusa worktree com commit que não subiu, o allow libera só os
     scripts de leitura, o texto da thread é tratado como dado de terceiro, e o `task pr:test` entra no
-    `check` e no CI. Falta: a reaprovação do #267 e o merge (Gabriel). Medido na mesma sessão:
+    `check` e no CI. A segunda rodada (A7–A11, `1859cfc` aqui, `9da17aa` lá) foi aprovada, e o #267 foi
+    mesclado na `staging` do lucida em 2026-11-13 (`1d440ca`): o kit/pr está instalado lá. Medido na mesma sessão:
     `gh pr edit --add-reviewer` falha (o GraphQL dele ainda lê o `projectCards`, do Projects clássico, que foi
     descontinuado), e o `POST .../requested_reviewers` funciona. O item da retomada que pede a revisão de
     novo tem que usar o REST.
