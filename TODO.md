@@ -157,6 +157,21 @@ pode quebrar — o mesmo formato dos outros repos.
     com «Wait for CI»). O passo das capturas fica com `if: failure()`, `timeout-minutes` e
     `continue-on-error` (`orbit` `f8d7d29`).
 
+  **Do `orbit`, M-0021 (2026-11-19):** o `react-frontend` caiu num laço de «Output token limit hit», 11 vezes em
+  30 min, sem commit. Ele tentava redigitar num Write o SVG do manual, que tem um `<metadata>` C2PA em base64. O
+  vigia não viu, porque só mostra marcos; o orchestrator parou a sessão e retomou com «nenhum Write acima de ~3 KB».
+  Três regras a levar para o kit:
+  - a importação de marca limpa os metadados do SVG antes da ficha, como o PDF que vira SVG/PNG;
+  - o prompt do subagente diz que arquivo grande nasce pequeno e cresce por Edit;
+  - o `vigia_do_disparo.py` avisa quando há 3 ou mais «Output token limit hit» no mesmo subagente.
+
+  **Do `fasthub_resultados`, M-0257 (2026-11-16; decisão do Gabriel na pauta pós-v1: «Regra no kit»):**
+  - o confronto rodou só os arquivos da ficha. A ficha mudou o texto de uma linha de log, e um e2e
+    fora da lista comparava essa linha por igualdade. São 6 vermelhos, pegos só pelo e2e inteiro
+    rodado do orchestrator antes do merge. Regra a levar: quando a ficha muda um texto que se compara
+    (log, mensagem, código de erro), o confronto procura o prefixo no repositório todo com `grep` e
+    roda os arquivos que o citam. A M-0258 já aplicou a regra à mão.
+
   **Duas peças a levar para o kit:**
   - `config.json -> git_push: "branch-de-trabalho"` no `guard-dangerous-commands.py`, para repositório
     com fluxo de branch e PR. Bloqueia main/master, `--force`/`+ref`, `--delete`/`:ref`,
@@ -218,6 +233,10 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Regras que incidem:** 1, 2, 4
 
 ## 8. Sessão de manutenção — o passo de atualização dos pesos
+> **2026-11-23: o desenho 0011 (proposto) troca a forma deste item.** A manutenção deixa de ser pauta de
+> perguntas e vira diff de promoção, kit × instalação, com você decidindo item a item. O item 11 é o
+> caminho. O que está abaixo fica como inventário de candidatos para a primeira promoção.
+
 - **Dono:** Gabriel + loop principal
 - **Decisão do Gabriel (2026-08-31): adiada.** Dois loops não bastam para decidir nada sobre a forma de
   trabalhar; a primeira manutenção só depois de uma amostra maior (o 0001 fala em dez). Até lá: loops
@@ -541,6 +560,49 @@ pode quebrar — o mesmo formato dos outros repos.
   provedor falso; piloto com 10 implantações em stage pelo agente e zero operação fora da autonomia no
   `registro.jsonl`
 - **Regras que incidem:** 1, 2, 4
+
+## 10. A infra declarada e aplicada por plano (desenho `0010`, proposto em 2026-11-16, reescrito em 2026-11-17)
+- **Dono:** Gabriel (aceitar o 0010; Production) → loop principal (kit) → sessão em cada repositório (ficha)
+- **Prazo de fora:** o Railway deixa de ler `railway.json` em **2026-12-01**
+- **Feito (2026-11-16):** sondagem só de leitura num clone do Resultados (o 0010, Contexto); `planejar` e
+  `aplicar` no `kit/implantacao` (`iac.py`, `provedores/railway_iac.py`, hook do `railway.ts`), 49 casos novos
+  em `tests/test_iac.py`; o `planejar` do kit contra o Stage deu as 4 mudanças da sondagem, sem recusa
+- **Reescrito neutro de ferramenta (2026-11-17), pela pergunta 10 da pauta do Mongo:** o artefato declara
+  `iac: {ferramenta, arquivo, recorte}`; a política mora no `iac.py`, sem nome de ferramenta; o Railway é o
+  módulo `provedores/railway_iac.py` (aceita `partial`/`PARTIAL`/`Partial` e recusa dois no arquivo); os
+  verbos não passam pelo `provedor:` e valem num repositório de infra com `provedor: nenhum`; `modelo/railway.ts`
+  novo; 177 casos verdes. O `planejar` neutro contra o Stage, num clone, repetiu as 4 mudanças, sem recusa
+- **Falta, em ordem:**
+  1. o Gabriel aceita o 0010 (ou muda); depois, o commit do 0010 e do kit;
+  2. Production: `railway config migrate status` com o login dele — quais serviços ainda leem `railway.json`;
+  3. Resultados: ficha que instala o kit novo, `iac:` no artefato, `.railway/railway.ts` à mão, SDK `railway`
+     no `package.json` da raiz, `aplicar` em stage, `railway.json` removido — e responde se o token de projeto
+     roda o `apply`;
+  4. LeadsHug (o Stage segue a `main`) e crm-pdca-azcon, do mesmo jeito;
+  5. os que só leem em Production (gateway, fast_hub_front, iam ×2, jira-bitrix-sync, a confirmar no item 2):
+     o Gabriel aplica, o arquivo vem do repositório.
+- **Pronto quando:** `railway config migrate status` sem nenhum serviço em Config as Code no Stage e no
+  Production, antes de 2026-12-01; `partials list` com um partial por repositório
+- **Regras que incidem:** 1, 2, 4
+
+## 11. A manutenção é promoção (desenho `0011`, proposto em 2026-11-23)
+- **Dono:** Gabriel (aceitar o 0011; decidir cada item do diff) → loop principal (kit, task, pauta)
+- **Depende de:** `kit/base/` com versão (item 4; extração iniciada em 2026-11-23)
+- **Feito (2026-11-23):** o coletor atribui o worktree vinculado ao repositório principal (`nome_do_repo()`,
+  com caso na suíte). No csv, 1.077 duplicatas do `fasthub_resultados-metriczz` saíram, e 557 linhas
+  passaram ao Resultados.
+- **Falta, em ordem:**
+  1. o Gabriel aceita o 0011 (ou muda);
+  2. `task kit:divergencia -- <repo>`, com as três pontas (kit na versão instalada × instalação × kit atual)
+     e a evidência de cada item: commit, `causa:` e linhas do csv;
+  3. a primeira pauta de promoção, do Resultados e de mais um repositório. O primeiro candidato é o `E` do
+     raio: `arquivos:` foi ampliado depois da expectativa em 118 de 318 fichas, em 8 repositórios (Resultados
+     80/224, Azcon 22/39, orbit 6/19, IAM 5/21);
+  4. a classificação cega da manutenção (H01–H12 da pauta de 02/10, ainda sem resposta) e a taxa na tabela;
+  5. o cron da coleta, uma linha no crontab do Gabriel. Ainda não está instalado.
+- **Pronto quando:** a primeira promoção fecha com um item vindo de dois repositórios ou mais, a versão do
+  kit sobe e é instalada em outro repositório por sessão lá
+- **Regras que incidem:** 2, 3, 4
 
 ---
 
