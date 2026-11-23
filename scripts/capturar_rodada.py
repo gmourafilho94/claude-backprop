@@ -153,6 +153,18 @@ def minutos(a, b):
 
 
 # ---------- transcrição ----------
+def nome_do_repo(root):
+    """O nome do repositório PRINCIPAL. Um worktree vinculado (`git worktree add ../x-feature`) tem as
+    mesmas fichas do principal; contado com o nome da pasta, ele duplica cada ficha como outro repositório
+    (caso fasthub_resultados-metriczz, 2026-11-16: 224 fichas repetidas)."""
+    r = subprocess.run(["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       capture_output=True, text=True)
+    comum = r.stdout.strip()
+    if r.returncode == 0 and comum and os.path.basename(comum) == ".git":
+        return os.path.basename(os.path.dirname(comum))
+    return os.path.basename(root)
+
+
 def pasta_transcricao(root):
     slug = os.path.abspath(root).replace("/", "-").replace("_", "-")
     return os.path.join(os.path.expanduser("~"), ".claude", "projects", slug)
@@ -590,7 +602,7 @@ def main():
     ap.add_argument("--hoje", default=dt.date.today().isoformat())
     a = ap.parse_args()
     root = os.path.abspath(os.path.expanduser(a.repo))
-    nome_repo = os.path.basename(root)
+    nome_repo = nome_do_repo(root)
     pasta = os.path.join(root, "docs", "mudancas")
     fontes = [os.path.join(root, *p) for p in (("docs", "mudancas"), ("docs", "inbox"), (".claude", "reviews"))]
     if not any(os.path.isdir(f) for f in fontes):

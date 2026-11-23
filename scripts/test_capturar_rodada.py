@@ -222,6 +222,12 @@ formatos = [("- `E` — `artefatos:` linha 26", "E"), ("— causa **`R`**.", "R"
             ("Observação `D` (decisão já tomada)", ""), ("O `I` do índice é outra coisa", "")]
 for texto, esperado in formatos:
     espera("".join(cr.causas_do_confronto(texto)) == esperado, f"causa no formato «{texto}» → «{esperado}»")
+# worktree vinculado: conta como o repositório principal, não como outro
+wt = os.path.join(tmp, "repos", "alvo_x-feature")
+subprocess.run(["git", "worktree", "add", "-q", "-b", "feature", wt], cwd=repo, check=True, capture_output=True)
+espera(cr.nome_do_repo(wt) == "alvo_x", "worktree vinculado → nome do repositório principal")
+espera(cr.nome_do_repo(repo) == "alvo_x", "repositório principal → o próprio nome")
+espera(cr.nome_do_repo(tmp) == os.path.basename(tmp), "fora de git → o nome da pasta")
 # idempotência
 r2 = subprocess.run([sys.executable, os.path.join(AQUI, "capturar_rodada.py"), repo, "M-0007", "--desde", "2030-01-01",
                      "--csv", out_csv, "--hoje", "2030-01-03"], env=env, capture_output=True, text=True)
