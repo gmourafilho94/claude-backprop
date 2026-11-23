@@ -13,8 +13,11 @@ o que se protege é o **valor** do segredo — o agente gera e referencia, sem n
 |---|---|---|
 | `adaptador.py` | `.claude/implantacao/` | A porta única: política (autonomia, credencial do ambiente certo, segredo), verbos, registro (com o SHA e se a árvore estava limpa) |
 | `artefato.py` | `.claude/implantacao/` | Lê e valida `docs/artifacts/implantacao.yml` (forma errada vira problema, nunca exceção); classifica segredos a partir do `env.yml` |
+| `iac.py` | `.claude/implantacao/` | A política do arquivo de infra e do plano ([desenho 0010](../../docs/desenho/0010-a-infra-e-declarada-e-aplicada-por-plano.md)), sem conhecer ferramenta: o recorte, o alvo e o lock-in conferidos no plano, banco e destrutivo fora, segredo nunca literal |
 | `provedores/railway.py` · `manual.py` | `.claude/implantacao/provedores/` | Railway pela API GraphQL; manual = os mesmos verbos como passo de pessoa (o `publicar` imprime o comando) |
-| `tests/test_implantacao.py` | `.claude/implantacao/tests/` | 117 casos, sem rede e sem credencial |
+| `provedores/railway_iac.py` | `.claude/implantacao/provedores/` | A ferramenta `railway` do 0010: lê o `railway.ts` (o partial, os literais), traduz o plano do CLI para a forma do `iac.py` e roda o `railway config plan\|apply --json` em subprocesso, com o token só no ambiente do processo |
+| `modelo/railway.ts` | `.railway/railway.ts` | O ponto de partida do arquivo de infra no Railway: o partial e dois serviços, com o que o `railway.json` declarava |
+| `tests/test_implantacao.py` · `test_iac.py` | `.claude/implantacao/tests/` | 177 casos, sem rede e sem credencial |
 | `hooks/check-implantacao.py` | `.claude/hooks/` | Recusa escrever o artefato fora da regra (produção acima de `observar`, token colado); se quebrar, recusa (falha fechado) |
 | `hooks/guard-dangerous-commands.py` | `.claude/hooks/` (substitui) | O guard da frota com o **push julgado pelo destino** e o Railway só pela porta; recusa ler segredo (0007), apagar volume do Docker e alias que esconde push. Lê o comando como o shell: desembrulha `bash -c`, `eval`, `timeout`, `xargs`, `sudo`…; mensagem de commit, `echo` e padrão do `grep` são texto |
 | `hooks/_kit_compat.py` | `.claude/hooks/` | A ponte para a `_hooklib` do repositório: usa o que ela tem e completa o que falta ou quebra — o guard nunca cai por biblioteca antiga. E a regra do destino protegido, a mesma no guard e no `publicar` |
@@ -66,13 +69,43 @@ Além do push e do Railway, a base do guard recusa:
   alias.<x> push` (ou `'!…push…'`, também `git config set`), e o uso de `git <x>` quando o `git config
   --get-regexp ^alias\.` do diretório diz que `<x>` é push (inclusive alias de alias e `git -C <dir>`).
 
+## O arquivo de infra (desenho 0010)
+
+`task -x implantacao:planejar -- <ambiente>` (nível `observar`) e `task -x implantacao:aplicar -- <ambiente>`
+(nível `operar`). Os dois exigem no artefato:
+
+```yaml
+iac: { ferramenta: railway, arquivo: .railway/railway.ts, recorte: <nome-do-repositorio> }
+```
+
+- **`ferramenta`** é quem lê o arquivo. Ela é declarada, nunca suposta. Hoje o kit tem `railway`; cada
+  ferramenta é um módulo `provedores/<nome>_iac.py`, e a política do `iac.py` é a mesma para todas.
+- **`recorte`** é a parte da infra que é deste repositório. No Railway é o *named partial*, e o arquivo
+  precisa ter `export const partial = "<recorte>"`.
+
+O `planejar` sai 0 sem mudança e 1 com mudança pendente ou com o que o `aplicar` recusaria. O `aplicar` exige
+a árvore limpa, planeja com o plano fixado em arquivo e aplica **aquele** plano. Ele aplica mesmo sem mudança,
+porque o primeiro apply é o que reivindica a posse. A política recusa: recurso fora do lock-in (volume e
+bucket incluídos), mudança destrutiva, mudança em banco, o arquivo virar dono das variáveis e plano de outro
+alvo. Os dois verbos não passam pelo `provedor:` da implantação, e por isso valem também num repositório de
+infra com `provedor: nenhum`.
+
+### No Railway
+
+**Sem o partial, o plano é do projeto inteiro e o apply apaga todo recurso que não está no arquivo** (no
+`Unifast Products`, 26 serviços de 10 produtos). O repositório precisa do SDK no `package.json` da raiz
+(`railway`, 3.17.0 medido) e do CLI 5.42.1 ou mais novo (5.74.0 medido). O arquivo se escreve **à mão**, a
+partir do `modelo/railway.ts`, só com o que é do lock-in. Nunca `railway config migrate --apply`: ele gera o
+projeto inteiro e limpa o Config File no painel. Para ver o que o painel tem hoje, o dono roda
+`railway config pull` num clone descartável, e copia de lá só os serviços do repositório.
+
 ## Instalar num repositório
 
 Numa sessão **do repositório alvo** (os hooks dele precisam ver cada escrita — só Write/Edit, nunca
 `sed -i`/heredoc), com a **árvore limpa** (se não estiver, pare: duas mudanças não se misturam) e nenhuma
 ficha `em-execucao`:
 
-1. **Copiar** `adaptador.py`, `artefato.py`, `provedores/`, `tests/` e o `modelo/Taskfile.yml` para
+1. **Copiar** `adaptador.py`, `artefato.py`, `iac.py`, `provedores/`, `tests/` e o `modelo/Taskfile.yml` para
    `.claude/implantacao/`; `hooks/check-implantacao.py`, `hooks/_kit_compat.py` e
    `hooks/guard-dangerous-commands.py` para `.claude/hooks/`. **Não** copiar `_hooklib.py`: o repositório
    tem a dele, e o `_kit_compat` completa o que faltar. O `_kit_compat.py` é obrigatório também para o

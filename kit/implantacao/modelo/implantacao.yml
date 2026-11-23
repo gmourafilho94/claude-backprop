@@ -14,6 +14,11 @@ provedor: railway          # railway | manual | nenhum | a-definir  (a-definir: 
 runbook: docs/runbooks/subir-na-railway.md   # o provisionamento — e o que o provedor `manual` aponta
 verificacao: task verificar                  # o que precisa estar verde antes de `publicar`
 
+# O arquivo de infra (desenho 0010): os verbos `planejar` e `aplicar`. A ferramenta é quem lê o arquivo
+# (hoje: railway). O recorte é a parte da infra que é deste repositório — no Railway, o partial. Sem ele o
+# plano é da infra inteira, e o apply apaga o que não está no arquivo.
+# iac: { ferramenta: railway, arquivo: .railway/railway.ts, recorte: <nome-do-repositorio> }
+
 servicos:
   api:
     raiz: apps/api

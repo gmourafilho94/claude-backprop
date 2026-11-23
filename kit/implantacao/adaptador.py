@@ -39,16 +39,18 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
 import artefato as art  # noqa: E402
+import iac  # noqa: E402
 from provedores.manual import Manual, PassoManual  # noqa: E402
 from provedores.railway import USER_AGENT, ErroProvedor, Railway, RecusaProvedor  # noqa: E402
 
 VERBOS = {
     "descobrir": "observar", "status": "observar", "logs": "observar", "saude": "observar",
-    "variaveis": "observar", "conferir": "observar",
+    "variaveis": "observar", "conferir": "observar", "planejar": "observar",
     "publicar": "operar", "implantar": "operar", "reimplantar": "operar", "reiniciar": "operar",
     "reverter": "operar", "definir": "operar", "fumaca": "operar",
-    "gerar-segredo": "operar", "referenciar": "operar",
+    "gerar-segredo": "operar", "referenciar": "operar", "aplicar": "operar",
 }
+VERBOS_IAC = ("planejar", "aplicar")
 REFERENCIA = re.compile(r"^([^.{}$\s][^.{}$]*)\.([A-Z][A-Z0-9_]*)$")  # servico.VARIAVEL
 FASE_2 = ("ambiente-criar", "ambiente-destruir")
 PASTA_CREDENCIAIS = os.path.expanduser("~/.config/claude-implantacao")
@@ -116,9 +118,10 @@ def _raiz_padrao() -> str:
 
 
 class Adaptador:
-    def __init__(self, raiz: str, fabrica=None, saida=None, erro=None):
+    def __init__(self, raiz: str, fabrica=None, saida=None, erro=None, fabrica_iac=None):
         self.raiz = raiz
         self.fabrica = fabrica or self._fabrica_padrao
+        self.fabrica_iac = fabrica_iac or self._fabrica_iac_padrao
         self.out, self.err = saida or sys.stdout, erro or sys.stderr
         self.reg = {}
         self._segredos = []   # valores gerados nesta chamada: nenhum texto que sai daqui os leva
@@ -187,14 +190,19 @@ class Adaptador:
                      "É passo do Gabriel, uma vez por ambiente: gerar a credencial no painel do provedor, NAQUELE "
                      f"ambiente, e gravar em {arq} com chmod 600. Nunca no repositório, nunca colada na conversa.")
 
-    def _registrar(self):
+    def _pasta(self) -> str:
+        """`.implantacao/`, fora do git: o registro e o plano fixado do `aplicar`."""
         pasta = os.path.join(self.raiz, ".implantacao")
+        os.makedirs(pasta, exist_ok=True)
+        ignora = os.path.join(pasta, ".gitignore")
+        if not os.path.exists(ignora):
+            with open(ignora, "w", encoding="utf-8") as fh:
+                fh.write("# o registro do adaptador (desenho 0004) — fica fora do git; o coletor lê daqui\n*\n")
+        return pasta
+
+    def _registrar(self):
         try:
-            os.makedirs(pasta, exist_ok=True)
-            ignora = os.path.join(pasta, ".gitignore")
-            if not os.path.exists(ignora):
-                with open(ignora, "w", encoding="utf-8") as fh:
-                    fh.write("# o registro do adaptador (desenho 0004) — fica fora do git; o coletor lê daqui\n*\n")
+            pasta = self._pasta()
             with open(os.path.join(pasta, "registro.jsonl"), "a", encoding="utf-8") as fh:
                 fh.write(self.limpo(json.dumps(self.reg, ensure_ascii=False)) + "\n")
         except OSError as exc:
@@ -301,7 +309,8 @@ class Adaptador:
             raise Recusa("onde este produto implanta ainda não foi decidido", [f"{art.CAMINHO}: provedor: a-definir"],
                          "É decisão de arquitetura (princípio 3): pergunte ao Gabriel o provedor — railway, manual ou "
                          "nenhum — antes de escrever qualquer configuração de implantação.")
-        if provedor == "nenhum":
+        do_arquivo_de_infra = verbo in VERBOS_IAC   # não passam pelo provedor da implantação (desenho 0010)
+        if provedor == "nenhum" and not (do_arquivo_de_infra and dados.get("iac")):
             raise Recusa("este repositório declara que não implanta", [f"{art.CAMINHO}: provedor: nenhum"],
                          "Se passou a implantar, é decisão do Gabriel: declare o provedor e os ambientes.")
 
@@ -341,6 +350,9 @@ class Adaptador:
                          "Credencial de `leitura` nunca escreve. Se o ambiente é para operar, o Gabriel gera o token de "
                          "projeto dele e declara `credencial: {variavel: ..., tipo: projeto}`.")
 
+        if do_arquivo_de_infra:
+            return getattr(self, "_v_" + verbo)(args, None, dados, amb, alvos, servico)
+
         prov = self.fabrica(dados, args.ambiente, amb)
         if verbo != "descobrir":
             prov.conferir_credencial()
@@ -357,6 +369,15 @@ class Adaptador:
             raise Recusa(f"o ambiente `{nome}` não declara credencial", [],
                          "Declare `credencial: {variavel: NOME, tipo: projeto|leitura}` — o NOME, nunca o valor.")
         return Railway(nome, amb, dados.get("servicos"), self._ler_credencial(cred["variavel"]), cred["tipo"])
+
+    def _fabrica_iac_padrao(self, dados, nome, amb):
+        cred = amb.get("credencial") or {}
+        if not cred.get("variavel"):
+            raise Recusa(f"o ambiente `{nome}` não declara credencial", [],
+                         "Declare `credencial: {variavel: NOME, tipo: projeto|leitura}` — o NOME, nunca o valor.")
+        token = self._ler_credencial(cred["variavel"])
+        self._segredos.append(token)   # nenhum texto da ferramenta que sai daqui o leva, nem um pedaço
+        return iac.ferramenta(dados).abrir(self.raiz, token)
 
     @staticmethod
     def _um(servico, alvos, verbo):
@@ -713,6 +734,96 @@ class Adaptador:
         self.reg["detalhe"] = f"referenciou {nome} → {alvo}"
         self.p(f"✓ {s}: `{nome}` = ${{{{{alvo}}}}} gravado sem redeploy. Nenhum valor passou por aqui.")
         self.p(f"  Para valer: task implantacao:reimplantar -- {args.ambiente} {s}")
+        return 0
+
+    # ---------- o arquivo de infra (desenho 0010) ----------
+    def _iac(self, dados, nome, amb):
+        """O arquivo e o recorte declarados, conferidos antes de chamar a ferramenta; e a ferramenta aberta."""
+        cfg = dados.get("iac")
+        if not cfg:
+            raise Recusa("o artefato não declara `iac:`", [f"{art.CAMINHO}: sem `iac`"],
+                         "Declare `iac: {ferramenta: railway, arquivo: .railway/railway.ts, recorte: "
+                         "<nome-do-repositorio>}` (desenho 0010). O recorte é o que impede o plano de ser da infra "
+                         "inteira.")
+        f = iac.ferramenta(dados)
+        if f is None:
+            raise Recusa("`iac.ferramenta` não é uma ferramenta que o kit conhece", art.validar_iac(cfg),
+                         f"Hoje: {', '.join(art.FERRAMENTAS_IAC)}. Ferramenta nova entra no kit como "
+                         "`provedores/<nome>_iac.py`, com a mesma política.")
+        problemas = f.problemas_do_ambiente(nome, amb)
+        if problemas:
+            raise Recusa(f"o ambiente `{nome}` não tem o que a ferramenta `{cfg['ferramenta']}` precisa", problemas,
+                         "O plano só é aceito se der para conferir de onde ele é.")
+        caminho = os.path.join(self.raiz, cfg["arquivo"])
+        try:
+            with open(caminho, encoding="utf-8") as fh:
+                texto = fh.read()
+        except OSError:
+            raise Recusa(f"o arquivo de infra `{cfg['arquivo']}` não existe", [], f.DICA_ARQUIVO)
+        problemas = iac.problemas_do_arquivo(texto, dados, self.raiz)
+        if problemas:
+            raise Recusa(f"`{cfg['arquivo']}` fora da regra do desenho 0010", problemas,
+                         "Corrija o arquivo: o recorte do artefato, e nenhum segredo como valor literal.")
+        return cfg, self.fabrica_iac(dados, nome, amb)
+
+    def _mostrar_plano(self, plano, recusas, avisos, cfg):
+        ms = plano.get("mudancas") or []
+        if plano.get("ok") is True:
+            self.p(f"plano de {plano.get('rotulo')} — {len(ms)} mudança(s); valores escondidos")
+        for m in ms:
+            self.p(f"  ~ {m.get('resumo')}  [{m.get('severidade')}]")
+            for d in m.get("detalhes") or []:
+                self.p(f"      {d}")
+        for a in avisos:
+            self.p(f"  · {a}")
+        for r in recusas:
+            self.p(f"  ✗ {r}")
+        self.reg["iac"] = {"ferramenta": cfg["ferramenta"], "recorte": cfg["recorte"], "mudancas": len(ms),
+                           "recusas": len(recusas), "versao": plano.get("versao")}
+        return ms
+
+    def _v_planejar(self, args, prov, dados, amb, alvos, servico):
+        cfg, cli = self._iac(dados, args.ambiente, amb)
+        bruto = cli.planejar(cfg["arquivo"], amb)
+        recusas, avisos = iac.julgar_plano(bruto, dados, amb)
+        ms = self._mostrar_plano(iac.ler_plano(bruto, dados), recusas, avisos, cfg)
+        if recusas:
+            self.p(f"✗ o `aplicar` recusaria este plano ({len(recusas)} motivo(s))")
+            return 1
+        if ms:
+            self.p(f"· mudança pendente — para aplicar: task -x implantacao:aplicar -- {args.ambiente}")
+            return 1
+        self.p("✓ a infra está igual ao arquivo")
+        return 0
+
+    def _v_aplicar(self, args, prov, dados, amb, alvos, servico):
+        sujos = self._sujos()
+        if sujos:
+            raise Recusa("a árvore não está limpa", sujos[:15],
+                         "Commite o arquivo de infra antes: o que se aplica é o que está no commit, e o registro "
+                         "guarda o SHA.")
+        cfg, cli = self._iac(dados, args.ambiente, amb)
+        fixado = os.path.join(self._pasta(), f"plano-{dt.datetime.now():%Y%m%dT%H%M%S}.json")
+        try:
+            bruto = cli.planejar(cfg["arquivo"], amb, fixar=fixado)
+            recusas, avisos = iac.julgar_plano(bruto, dados, amb)
+            self._mostrar_plano(iac.ler_plano(bruto, dados), recusas, avisos, cfg)
+            if recusas:
+                raise Recusa("o plano não passa na política do desenho 0010", recusas,
+                             "Nada foi aplicado. Ajuste o arquivo (lock-in, banco, destrutivo) ou, se a mudança é do "
+                             "dono, ele aplica no terminal dele.")
+            # Mesmo sem mudança se aplica: o primeiro apply de um recorte é o que reivindica a posse.
+            r = cli.aplicar(fixado)
+        finally:
+            if os.path.exists(fixado):
+                os.remove(fixado)
+        if r.get("ok") is not True:
+            self.reg["resultado"], self.reg["detalhe"] = "erro", self.limpo(r.get("error") or r.get("message") or r)[:300]
+            self.p(f"✗ o apply falhou: {self.limpo(r.get('error') or r.get('message') or r)[:600]}")
+            return 1
+        self.reg["iac"]["deploy"] = r.get("deploymentId")
+        self.p(f"✓ aplicado no recorte `{cfg['recorte']}`" + (f" — deploy {r['deploymentId']}" if r.get("deploymentId") else ""))
+        self.p(f"  Confira: task -x implantacao:planejar -- {args.ambiente} (sai 0) e task implantacao:status -- {args.ambiente}")
         return 0
 
     def _fumaca(self, nome, amb):

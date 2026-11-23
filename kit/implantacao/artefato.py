@@ -24,6 +24,8 @@ CREDENCIAIS = ["projeto", "leitura"]
 TIPOS_SERVICO = ["aplicacao", "banco"]  # banco pertence ao repositório, mas só se observa (desenho 0005)
 NOME_VARIAVEL = re.compile(r"^[A-Z][A-Z0-9_]*$")
 NOME_OU_MODELO = re.compile(r"^[A-Z][A-Z0-9_]*(?:<[A-Z0-9_]+>[A-Z0-9_]*)*$")
+FERRAMENTAS_IAC = ["railway"]   # cada uma tem o módulo dela em provedores/<nome>_iac.py (desenho 0010)
+NOME_RECORTE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 
 
@@ -171,7 +173,27 @@ def validar(dados, exigir_lock_in: bool = True) -> list:
                 p.append(f"serviço `{chave}`: com `operar`, o lock-in é obrigatório — `railway.servico_id` com o id "
                          "que o `descobrir` mostra, fixado pelo dono do repositório (desenho 0005)")
 
+    p.extend(validar_iac(dados.get("iac")))
     p.extend(_valores_com_forma_de_token(dados))
+    return p
+
+
+def validar_iac(iac) -> list:
+    """A seção `iac:` (desenho 0010): a ferramenta, o arquivo de infra e o recorte deste repositório."""
+    if iac is None:
+        return []
+    if not isinstance(iac, dict):
+        return ["`iac` é um mapa {ferramenta, arquivo, recorte}"]
+    p = []
+    ferramenta, arquivo, recorte = iac.get("ferramenta"), iac.get("arquivo"), iac.get("recorte")
+    if ferramenta not in FERRAMENTAS_IAC:
+        p.append(f"`iac.ferramenta` é a ferramenta que lê o arquivo de infra — hoje: {', '.join(FERRAMENTAS_IAC)}")
+    if not isinstance(arquivo, str) or not arquivo.strip() or os.path.isabs(arquivo) or ".." in arquivo.split("/"):
+        p.append("`iac.arquivo` é o caminho do arquivo de infra, relativo à raiz (ex.: .railway/railway.ts)")
+    if not isinstance(recorte, str) or not NOME_RECORTE.match(recorte):
+        p.append("`iac.recorte` é o nome da parte da infra que é deste repositório (1–64 de A-Za-z0-9._-; no "
+                 "Railway, o partial) — sem ele o plano é da infra inteira, e o apply apaga o que não está no "
+                 "arquivo (desenho 0010)")
     return p
 
 

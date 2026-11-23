@@ -58,6 +58,12 @@ tasks:
   referenciar:
     desc: 'Grava a referência do Railway à variável de outro serviço — o valor fica lá, nunca passa por aqui. Uso: -- <ambiente> <servico> NOME <servico>.<VAR> [--sem-conferir]'
     cmds: ['python3 {{.ADAPTADOR}} referenciar {{.CLI_ARGS}}']
+  planejar:
+    desc: 'O plano do arquivo de infra (iac.arquivo), valores escondidos, com o que o aplicar recusaria. Sai 0 sem mudança, 1 com mudança. Uso: -- <ambiente>'
+    cmds: ['python3 {{.ADAPTADOR}} planejar {{.CLI_ARGS}}']
+  aplicar:
+    desc: 'Aplica o plano conferido (lock-in, sem banco, sem destrutivo), com árvore limpa. Uso: -- <ambiente>'
+    cmds: ['python3 {{.ADAPTADOR}} aplicar {{.CLI_ARGS}}']
   fumaca:
     desc: 'Roda o comando `fumaca` do ambiente, com URL_<SERVICO> e AMBIENTE. Uso: -- <ambiente>'
     cmds: ['python3 {{.ADAPTADOR}} fumaca {{.CLI_ARGS}}']
