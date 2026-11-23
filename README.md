@@ -6,9 +6,9 @@ O repositório que **possui o framework** de trabalho com o Claude Code usado no
 repositórios de `~/repositories` — a fonte de verdade do *como trabalhamos*, separada da fonte de
 verdade de cada domínio (que continua em cada repositório).
 
-Hoje ele guarda o **desenho** e o **acompanhamento**; o kit instalável ainda mora em
-`fast_hub_front/claude-framework/` e as peças mais evoluídas estão em `LeadsHug/.claude/` e
-`caderno.familia/.claude/`. Extraí-los para cá é o próximo movimento.
+Hoje ele guarda o **desenho**, o **acompanhamento** e o **kit** ([`kit/base/`](kit/base/README.md), versão
+em `kit/base/framework.json`, colhido da frota em 2026-11-23; mais `kit/implantacao/` e `kit/pr/`). O kit
+antigo, `fast_hub_front/claude-framework/`, fica como histórico.
 
 | Pasta | O que é |
 |---|---|
@@ -33,9 +33,14 @@ do próprio framework ([desenho 0001](docs/desenho/0001-backpropagation-do-frame
 A instalação acontece **no repositório alvo**, numa sessão interativa do Claude Code aberta lá. O `claude -p`
 não escreve em `.claude/**`, e nada deste repositório escreve nos outros (regra 4).
 
-1. Num branch do repositório alvo, com a árvore limpa, copie o conteúdo de [`kit/base/`](kit/base/) para a
-   raiz dele. O [`kit/base/MANIFESTO.md`](kit/base/MANIFESTO.md) lista cada arquivo, de onde ele veio e o que
-   ainda está «a decidir».
+1. Num branch do repositório alvo, com a árvore limpa, copie de [`kit/base/`](kit/base/README.md):
+   - `claude/` para `.claude/`;
+   - `docs/` para `docs/`;
+   - as tasks de `modelo/Taskfile.framework.yml` para o `Taskfile.yml`.
+
+   Num repositório já instalado, compare arquivo por arquivo: a regra de domínio fica, e o mecanismo novo
+   entra por cima. O [`MANIFESTO.md`](kit/base/MANIFESTO.md) lista cada arquivo, de onde veio e o que ainda
+   está «a decidir».
 2. Grave `.claude/framework.json` com a versão do `kit/base/framework.json`. É essa versão que a manutenção
    compara depois.
 3. Na primeira hora, siga o [capítulo 7](docs/framework/07-instalacao-e-kit.md#a-primeira-hora-depois-de-instalar):

@@ -107,6 +107,11 @@ pode quebrar — o mesmo formato dos outros repos.
 - **Regras que incidem:** 2, 3
 
 ## 4. Extrair o kit para cá
+> **2026-11-23: `kit/base/` 0.1.0 colhido da frota** (`d168934`), com 29 arquivos, origem e «a decidir» no
+> `MANIFESTO.md` e 122 casos verdes em `task kit:test`. A 0.2.0 traz a varredura do raio no `/expectativa`.
+> Ainda faltam: `testes:` com `arquivo::nome`, o `.pyc` no `auto-test-runner`, `instalar.py`/`verificar.py`, os
+> oito itens «a decidir» e a primeira instalação por sessão num repositório.
+
 - **Dono:** loop principal
 - **Depende de:** 2
 - **Pronto quando:** `kit/` com template, presets, `instalar.py`/`verificar.py` (de

@@ -1,4 +1,4 @@
-# Manifesto do kit/base — versão 0.1.0 (2026-11-23)
+# Manifesto do kit/base — versão 0.2.0 (2026-11-23)
 
 O que o framework genérico é hoje, colhido das instalações da frota. Até aqui ele vivia espalhado:
 cada repositório corrigia a sua cópia, e a correção não voltava para os outros. Esta é a primeira
@@ -18,6 +18,15 @@ que a outra tem a mais está em «A decidir». Nenhuma fusão foi inventada.
 Os hooks de domínio (`check-escopo-da-igreja`, `-da-conta`, `-do-produtor`, `check-bu-scope`,
 `check-tenant-scope`, `check-camada-do-pipeline`, `check-leitura-de-dado`, …), as skills e os
 comandos `flow-*-audit` nascem no repositório deles.
+
+## Versões
+
+- **0.2.0 (2026-11-23):** o `/expectativa` passa a varrer o raio antes do gate, com três verificações:
+  os caminhos do Como dentro de `arquivos:`, quem importa o que muda e o comportamento antigo por `grep`.
+  Cada caso declara também o mutante que mata. É o primeiro ajuste de `E` do 0011, decidido pelo Gabriel na
+  avaliação de 2026-11-23. A evidência: `arquivos:` foi ampliado depois da expectativa em 118 de 318 fichas,
+  em 8 repositórios. A regra do texto comparado vem da M-0257 do Resultados.
+- **0.1.0 (2026-11-23):** a colheita da frota.
 
 ## Os arquivos
 

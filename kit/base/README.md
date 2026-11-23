@@ -20,6 +20,6 @@ Numa sessão **no** repositório alvo, nunca daqui (regra 4; `.claude/**` do alv
 4. Os hooks de `kit/implantacao/` (guard com a porta de implantação, `check-implantacao`), quando o
    repositório tiver deploy, substituem os daqui.
 5. Pronto quando `task hooks:test` passa verde no repositório e o commit lá registra
-   `kit/base 0.1.0`.
+   `kit/base 0.2.0`.
 
 Aqui, `task kit:test` roda as suítes da base contra estes arquivos.

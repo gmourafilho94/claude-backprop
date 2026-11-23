@@ -17,6 +17,18 @@ plano** (`run_in_background: false`) — na M-0054, um `qa-tester` em segundo pl
    `artefatos:`, `regras:`, e **Pronto quando** em termos que alguém roda e vê passar.
 3. Escreva os **testes vermelhos** — o comportamento pedido, falhando **pelo motivo certo** (mostre a
    saída da falha). Liste-os em `testes:`. Teste que já passa não testa a mudança.
+   Cada caso diz numa linha o que prova e **o mutante que ele mata** (`prova: … · mata: …`). Caso sem
+   mutante concebível não discrimina nada. O `/confrontar` roda esses mutantes.
+3a. **Varra o raio antes do gate.** `arquivos:` ampliado depois da expectativa é o `E` mais repetido da
+   frota: 118 de 318 fichas, em 8 repositórios, até 2026-11-22.
+   - Todo caminho que o **Como** e o **Pronto quando** citam está em `arquivos:`.
+   - Os arquivos que importam o que muda, por `grep` do módulo ou do símbolo, e os fixtures e
+     factories do modelo que muda, ou entram em `arquivos:`, ou ficam em `fora_do_escopo:` com o motivo.
+   - O comportamento **antigo**: procure por `grep` as palavras do que muda, como a mensagem, o código de
+     erro, o texto de log e o nome da regra, e não só o nome do arquivo. Teste fora de `testes:` que
+     compara o texto antigo e doc que o descreve entram em `arquivos:`. Se não houver nenhum, diga isso.
+   Mostre a varredura no gate, com os comandos e o que acharam. Ampliar `arquivos:` no meio continua
+   permitido, com uma linha de motivo, e o coletor conta.
 4. Mostre a ficha e a saída vermelha. **Pare e espere aprovação** — é o ponto onde o pedido é
    confirmado, e ler dez testes custa um minuto.
 

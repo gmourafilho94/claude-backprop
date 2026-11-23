@@ -11,8 +11,9 @@ repositório dele: este não é dono de código de produto, de contrato de produ
 
 **Estado (2026-08-25):** o desenho 0001 (backpropagation: expectativa → diff → causa → ajuste) está
 aceito e **instalado** em gateway_unifast, fast_hub_front, fast_api_data_processor e LeadsHug. Nenhum
-loop fechou ainda — o livro de treino (`## Confronto` das fichas) está vazio. O kit instalável ainda
-mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo movimento.
+loop fechou ainda — o livro de treino (`## Confronto` das fichas) está vazio. **2026-11-23:** o kit-base foi
+colhido da frota para `kit/base/` (versão em `framework.json`), e o desenho 0011 (proposto) faz da manutenção
+uma promoção, por diff kit × instalação.
 
 ## Mapa
 
@@ -22,7 +23,7 @@ mora em `fast_hub_front/claude-framework/`; extraí-lo para cá é o próximo mo
 | `docs/framework/` | A referência do framework como ele está hoje — comece pelo `README.md` dela |
 | `docs/desenho/` | As decisões de desenho do framework, numeradas. Decisão aceita não se edita; muda por decisão nova |
 | `docs/acompanhamento/` | Onde se mede se o desenho funciona nos casos reais (FastHub, LeadsHug) — só o observável |
-| `kit/` | O kit que nasce aqui — hoje `kit/implantacao/` (desenho 0004); instala nos repositórios por sessão lá, nunca por escrita daqui. `task kit:test` |
+| `kit/` | O kit — `kit/base/` (o mecanismo do 0001, com `MANIFESTO.md`), `kit/implantacao/` (0004, 0010) e `kit/pr/` (0009); instala nos repositórios por sessão lá, nunca por escrita daqui. `task kit:test` |
 | `TODO.md` | A fila deste repositório, em ordem |
 | `Taskfile.yml` · `scripts/` | `task rodada:capturar -- <repo> [M-NNNN]` lê ficha, git, inbox e transcrição do repo alvo (**só leitura**) e faz append em `docs/acompanhamento/rodadas.csv`; `task rodada:ver` resume o que há para debater; `task rodada:test` |
 | `~/repositories/gateway_unifast/GUIA-IMPLEMENTACAO.md` e `docs/guides/framework-e-loop-multi-repo.md` | A origem do framework e o loop multi-repo — leitura obrigatória antes de mexer no desenho |
