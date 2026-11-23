@@ -1,0 +1,17 @@
+# As tasks do framework, para colar no Taskfile.yml do repositório (origem: orbit_engine_extrator@17fa147).
+# O resto do Taskfile (instalar, lint, test, test:filtro) é da stack do repositório.
+version: '3'
+
+tasks:
+  hooks:test:
+    desc: Testa os guardrails de .claude/hooks contra amostras positivas e negativas
+    cmds:
+      - bash .claude/hooks/tests/run.sh
+      - bash .claude/hooks/tests/escopo.sh
+      # - bash .claude/hooks/tests/camadas.sh   # quando o repositório declarar `camadas` no config.json
+
+  # --- o loop de backpropagation ----------------------------------------------
+  confrontar:
+    desc: 'Metade mecânica do confronto expectativa × diff: task confrontar [-- <id>] [--ate <sha>]'
+    cmds:
+      - python3 .claude/hooks/confrontar.py {{.CLI_ARGS}}

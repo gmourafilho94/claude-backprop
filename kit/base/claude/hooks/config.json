@@ -1,0 +1,51 @@
+{
+  "_leia_isto": "Este arquivo é o que separa os hooks genéricos do projeto. Trocar de projeto é trocar este arquivo — não é editar regex dentro dos hooks. Depois de mexer aqui, rode `task hooks:test`.",
+  "nome": "<!-- AJUSTE: nome do projeto -->",
+  "dono": "Gabriel",
+  "push": {
+    "_por_que": "O guard deixa passar o push fora da `main`, por extenso (`git push origin <branch>`), sem force. A `main` é do Gabriel. Deixar passar é a mecânica, não a licença: o push só acontece com pedido explícito dele. Sem esta chave o guard volta ao modo antigo (nenhum push) — de propósito.",
+    "protegidos": [
+      "main"
+    ]
+  },
+  "fronteira": {
+    "_por_que": "AJUSTE: qual camada fala com o mundo de fora, e por quê. Sem fronteira, `ativa: false`.",
+    "ativa": false
+  },
+  "segredos": {
+    "storage_do_browser": true,
+    "sem_literal_em_lugar_nenhum": [],
+    "_sem_literal_por_que": "Ainda não há segredo de terceiro no produto. Quando houver, o nome da variável entra aqui: nenhum valor dela entra no repositório, nem em teste, `.env.example`, compose ou doc (desenho 0006 do claude-orchestrator: o agente nunca vê o valor).",
+    "como_corrigir": "Segredo vem de variável de ambiente lida no servidor, nunca de literal no código — num front, literal vaza também no BUNDLE que o browser baixa.\nA sessão vive em cookie httpOnly emitido pela API, nunca em localStorage/sessionStorage/estado global."
+  },
+  "caminhos_sinteticos": [
+    "test/",
+    "tests/",
+    ".claude/hooks/tests/"
+  ],
+  "sufixos_sinteticos": [
+    ".spec.ts",
+    ".spec.tsx",
+    ".e2e-spec.ts",
+    ".test.ts",
+    ".test.tsx",
+    ".example"
+  ],
+  "docs": {
+    "idioma": "pt-BR"
+  },
+  "artefatos": [],
+  "_artefatos_por_que": "AJUSTE: cada sufixo de arquivo que, ao mudar, pede o artefato junto (rota → api.yml, tabela → schema.yml, variável → env.yml).",
+  "comandos_bloqueados": [
+    {
+      "padrao": "\\b(dropdb|DROP\\s+DATABASE)\\b",
+      "motivo": "apagar banco é destruição de dado — é o Gabriel no terminal dele"
+    }
+  ],
+  "inbox": {
+    "dir": "docs/inbox",
+    "artefatos": "docs/artifacts",
+    "comando_sync": "task contracts:propagate",
+    "fonte": "AJUSTE: o repositório que é a fonte do contrato, ou «nenhuma»"
+  }
+}

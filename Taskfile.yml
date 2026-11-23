@@ -36,7 +36,10 @@ tasks:
         done
 
   kit:test:
-    desc: A suíte do kit que nasce aqui — a implantação (desenho 0004) e o PR próprio (0009), sem rede e sem credencial
+    desc: A suíte do kit que nasce aqui — a base, a implantação (desenho 0004) e o PR próprio (0009), sem rede e sem credencial
     cmds:
+      - bash kit/base/claude/hooks/tests/run.sh
+      - bash kit/base/claude/hooks/tests/escopo.sh
+      - bash kit/base/claude/hooks/tests/camadas.sh
       - python3 -m unittest discover -s kit/implantacao/tests
       - python3 -m unittest discover -s kit/pr/tests

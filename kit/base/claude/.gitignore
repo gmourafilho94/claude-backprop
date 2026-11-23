@@ -1,0 +1,7 @@
+# Lixo de execução dos hooks — eles rodam como script, o cache não serve para nada aqui.
+__pycache__/
+*.pyc
+
+# Regra literal de uso único, da máquina de quem clonou. Nunca versionada: permissão que só um
+# ambiente concedeu não deve valer para todo mundo que clona.
+settings.local.json

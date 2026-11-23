@@ -1,0 +1,155 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(task *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git branch)",
+      "Bash(git branch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git mv *)",
+      "Bash(git check-ignore *)",
+      "Bash(git rev-parse *)",
+      "Bash(grep *)",
+      "Bash(ls)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(echo *)",
+      "Bash(mkdir *)",
+      "Bash(python3 -c ' *)",
+      "Bash(python3 -)",
+      "Bash(python3 .claude/hooks/*)",
+      "Bash(bash .claude/hooks/tests/*.sh)",
+      "Bash(docker compose ps*)",
+      "Bash(docker compose logs *)",
+      "Bash(git push origin *)"
+    ],
+    "deny": [
+      "Bash(rm -rf*)",
+      "Bash(rm -r*)",
+      "Bash(sudo rm*)",
+      "Bash(sudo *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin HEAD:main*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -fd*)",
+      "Bash(chmod -R 777*)",
+      "Bash(chown -R*)",
+      "Bash(dd *)",
+      "Bash(mkfs*)",
+      "Bash(shutdown*)",
+      "Bash(reboot*)",
+      "Bash(docker system prune*)",
+      "Bash(docker volume prune*)",
+      "Bash(docker volume rm*)",
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose down --volumes*)",
+      "Bash(docker compose * down -v*)",
+      "Bash(truncate -s 0*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(!.env.example)",
+      "Read(!.env.sample)",
+      "Read(!.env.template)"
+    ],
+    "$comment-autoMode": "O `defaultMode: auto` vive no ~/.claude/settings.json do Gabriel — nunca aqui (um repo clonado não se autoconcede). Sem esta seção o classificador julgaria cada comando fora do allowlist sem saber nada deste projeto. Isto não afrouxa nada: `deny` e os hooks bloqueantes rodam ANTES de qualquer decisão do classificador.",
+    "autoMode": {
+      "environment": [
+        "$defaults",
+        "AJUSTE: o que é o projeto em uma frase — a stack, as pastas e quem é o tenant, se houver.",
+        "O Taskfile é a única porta de comando (`task <alvo>`). AJUSTE: os alvos do dia a dia (instalar, banco local, lint, testes, confronto, hooks) e se há ambiente de implantação.",
+        "A `main` é do humano (o Gabriel).",
+        "AJUSTE: o banco local (container, porta, usuário) e a regra de que só ele é alvo de ferramenta de banco.",
+        "Valores de segredo que contenham 'teste', 'e2e', 'compose', 'exemplo', 'falso' ou 'descartavel', senhas de fixture e e-mails terminados em .test são literais dos harnesses — não são credenciais reais.",
+        "Hooks PreToolUse BLOQUEANTES rodam antes de todo Bash e de toda escrita: guard-dangerous-commands julga o push pelo destino (a `main` e o force são recusados; outro branch, por extenso, passa) e recusa deploy, leitura de segredo (.env), apagar volume; check-escopo-da-mudanca (também no Bash), check-boundary e check-secrets barram escrita fora das regras. Eles são a salvaguarda real — o prompt não é."
+      ],
+      "allow": [
+        "$defaults",
+        "Qualquer `task <alvo>` deste repositório, com quaisquer argumentos — inclusive `task db:migrate` e `task test:e2e`, que operam só o Postgres local.",
+        "Definir variáveis de ambiente (`export`, ou prefixo `VAR=valor comando`) para apontar um comando ao ambiente local de teste, incluindo DATABASE_URL local.",
+        "Executar scripts Python e Node do diretório de scratchpad da sessão (/tmp/claude-*/**) e `python3 .claude/hooks/*` — são verificação e ferramenta de projeto.",
+        "AJUSTE: o que a stack do repositório usa para verificar (lint, tipos, build, compose local) e é verificação, não publicação."
+      ]
+    }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-dangerous-commands.py\"",
+            "statusMessage": "guardrail: comando irreversível?"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-inbox-sync.py\"",
+            "statusMessage": "guardrail: cópia do contrato bate com a fonte?"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-escopo-da-mudanca.py\"",
+            "statusMessage": "escopo da mudança em execução (escrita pelo Bash)"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-escopo-da-mudanca.py\"",
+            "statusMessage": "escopo da mudança em execução (docs/mudancas)"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-boundary.py\"",
+            "statusMessage": "guardrail: chamada fora da fronteira"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-secrets.py\"",
+            "statusMessage": "guardrail: segredo em código"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-docs-pt-br.py\"",
+            "statusMessage": "guardrail: doc em pt-BR"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-test-runner.sh\"",
+            "timeout": 180,
+            "statusMessage": "teste relacionado ao arquivo editado"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/artifact-reminder.py\"",
+            "statusMessage": "artefato precisa acompanhar?"
+          }
+        ]
+      }
+    ]
+  },
+  "$comment": "Modelo do kit/base (claude-orchestrator). Wiring dos guardrails do repositório — mesma filosofia do resto da frota e do kit claude-framework: o framework E a salvaguarda de que o codigo condiz com o desenho (ADRs, docs/prd, docs/artifacts/), entao o allow concede o loop de implementacao INTEIRO (inspecionar, testar, commitar) em vez de pedir permissao passo a passo; os pontos vitais (push, deploy, segredo, destruicao de maquina) ficam no deny e nos hooks, que rodam ANTES de qualquer comando permitido. Pergunta ao usuario e para decisao de arquitetura ou de produto, nao para rodar comando. Sem defaultMode aqui de proposito. Push julgado pelo destino: `push.protegidos: [main]` no config.json, `git push origin *` no allow, e a `main`, o `HEAD:main` e o force no deny; a `main` e do Gabriel. Ainda nao ha kit de implantacao: quando houver alvo de deploy, ele chega por instalacao do kit, com a porta dele. Hooks RODAM tambem em subagent (medido na frota em 2026-10-02), mas a regra que nao esta no prompt dele continua nao existindo para ele — por isso o bloco de docs/references/subagent-checklist.md vai em todo prompt delegado, e ajuste em .claude/** segue meta-trabalho do loop principal, nunca delegado. Regra literal de uso unico vai para .claude/settings.local.json (gitignorado), nunca aqui. O que e DESTE projeto — modelos com dono, fronteira do front, comandos extras — vive em .claude/hooks/config.json, nao dentro dos hooks. AJUSTE: o allow da stack do repositório (lint, tipos, migração local) e os hooks de domínio dele (escopo de tenant, camada) entram aqui, na instalação."
+}
